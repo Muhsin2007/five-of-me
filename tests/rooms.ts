@@ -1,4 +1,4 @@
-import type { Rect } from '../src/maps/types';
+import type { GuardKind, Rect } from '../src/maps/types';
 import { SIM } from '../src/config';
 import { createState } from '../src/sim/sim';
 import { Stepper, fire, guardAt, makeMap, place } from './helpers';
@@ -33,8 +33,8 @@ export function front(distance: number, degrees = 0): Point {
 }
 
 /** Members in an empty room with one guard that looks left. */
-export function duel(positions: Point[], walls: Rect[] = []): Stepper {
-  const state = createState(makeMap({ guards: [guardAt(GUARD.x, GUARD.y)], walls }), positions.length);
+export function duel(positions: Point[], walls: Rect[] = [], kind?: GuardKind): Stepper {
+  const state = createState(makeMap({ guards: [guardAt(GUARD.x, GUARD.y, -1, 0, kind)], walls }), positions.length);
   positions.forEach(([x, y], i) => place(state, i, x, y));
   return new Stepper(state);
 }

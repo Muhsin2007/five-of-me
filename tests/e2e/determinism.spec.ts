@@ -2,13 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { MapData } from '../../src/maps/types';
-import { DIGEST_SEEDS, digestRuns, type RunDigest } from '../helpers';
+import { ALL_KINDS, DIGEST_SEEDS, digestRuns, type RunDigest } from '../helpers';
 
 // Node cannot import JSON the way Vite does, so the maps are read from disk.
 const MAPS_DIR = join(import.meta.dirname, '../../src/maps');
-const maps = readdirSync(MAPS_DIR)
+const maps = [ALL_KINDS, ...readdirSync(MAPS_DIR)
   .filter((f) => f.endsWith('.json'))
-  .map((f) => JSON.parse(readFileSync(join(MAPS_DIR, f), 'utf8')) as MapData);
+  .map((f) => JSON.parse(readFileSync(join(MAPS_DIR, f), 'utf8')) as MapData)];
 
 const byKey = (a: RunDigest, b: RunDigest): number => a.map.localeCompare(b.map) || a.seed - b.seed;
 

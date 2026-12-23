@@ -1,8 +1,11 @@
 import type Phaser from 'phaser';
 import { SIM } from '../config';
+import type { MapData } from '../maps/types';
 import { settings } from '../settings';
+import { rayWalls } from '../sim/geometry';
+import { aimTicks, kindAt, visionRange } from '../sim/kinds';
 import type { SimEvent, SimState } from '../sim/types';
-import { MEMBER_MUZZLE, SENTRY, muzzleAt, type Point } from './art';
+import { GUARD_ART, MEMBER_MUZZLE, muzzleAt, type Point } from './art';
 import { COLOR, DEPTH, FONT, MEMBER_RING, memberColor } from './palette';
 import type { Pose, Poses } from './poses';
 
@@ -14,12 +17,30 @@ const PIECES = 12;
 const PIECES_MS = 500;
 /** A target closer than this is hit from the middle of the unit: the barrel would reach past it. */
 const POINT_BLANK = 60;
+const SPARK_MS = 280;
+const SPARK_RAYS = 9;
+const ALARM_MS = 700;
+/** The light of a blocked shot. It must differ from red shots and from every member. */
+const SPARK = 0x9fd8ff;
 
 type Shot = Extract<SimEvent, { type: 'shot' }>;
 
 interface Tracer {
   readonly shot: Shot;
   readonly life: number;
+  /** Where the barrel of the unit ends, seen from its middle. */
+  readonly muzzle: Point;
+  age: number;
+}
+
+/** A shot that a Shield has stopped. The spark flies back where the shot came from. */
+interface Spark extends Point {
+  readonly angle: number;
+  age: number;
+}
+
+/** The ring that spreads from a Scout. */
+interface Alarm extends Point {
   age: number;
 }
 
@@ -47,6 +68,8 @@ export class Effects {
   private readonly savedAge: number[] = [];
   private tracers: Tracer[] = [];
   private pieces: Piece[] = [];
+  private sparks: Spark[] = [];
+  private alarms: Alarm[] = [];
 
   constructor(scene: Phaser.Scene) {
     this.graphics = scene.add.graphics().setDepth(DEPTH.effects);
@@ -69,6 +92,8 @@ export class Effects {
   clear(): void {
     this.tracers = [];
     this.pieces = [];
+    this.sparks = [];
+    this.alarms = [];
     this.savedAge.fill(Infinity);
     this.labels.forEach((label) => label.setVisible(false));
     this.graphics.clear();
@@ -78,8 +103,15 @@ export class Effects {
   add(sim: SimState): void {
     for (const event of sim.events) {
       if (event.type === 'shot') {
-        const life = event.by === 'guard' ? GUARD_TRACER_MS : MEMBER_TRACER_MS;
-        this.tracers.push({ shot: event, life, age: 0 });
+        const guard = event.by === 'guard';
+        const muzzle = guard ? GUARD_ART[kindAt(sim.map, event.index)].muzzle ?? MEMBER_MUZZLE : MEMBER_MUZZLE;
+        this.tracers.push({ shot: event, life: guard ? GUARD_TRACER_MS : MEMBER_TRACER_MS, muzzle, age: 0 });
+      } else if (event.type === 'blocked') {
+        const { x, y } = sim.members[event.by]!;
+        this.sparks.push({ x: event.x, y: event.y, angle: Math.atan2(y - event.y, x - event.x), age: 0 });
+      } else if (event.type === 'alarm') {
+        const { x, y } = sim.guards[event.guard]!;
+        this.alarms.push({ x, y, age: 0 });
       } else if (event.type === 'hold') {
         this.savedAge[event.member] = 0;
       } else if (event.type === 'guardDied') {
@@ -94,13 +126,21 @@ export class Effects {
   draw(deltaMs: number, sim: SimState, poses: Poses, alpha: number): void {
     this.graphics.clear();
     this.drawSaved(deltaMs, sim, poses);
+    this.drawAlarms(deltaMs);
     sim.guards.forEach((guard, i) => {
+      if (!guard.alive) return;
+      const kind = kindAt(sim.map, i);
+      const { muzzle } = GUARD_ART[kind];
+      if (!muzzle) return;
+      const from = poses.guards[i]!;
+      if (kind === 'sniper') this.drawSight(from, muzzle, sim.map);
       const target = poses.members[guard.target];
-      if (!guard.alive || guard.mode !== 'locked' || !target) return;
-      const progress = Math.min(1, (guard.timer + alpha) / SIM.guardAimTicks);
-      this.drawAimingLine(poses.guards[i]!, target, progress);
+      if (guard.mode !== 'locked' || !target) return;
+      const progress = Math.min(1, (guard.timer + alpha) / aimTicks(kind));
+      this.drawAimingLine(from, target, progress, muzzle);
     });
     this.drawTracers(deltaMs);
+    this.drawSparks(deltaMs);
     this.drawPieces(deltaMs);
   }
 
@@ -115,15 +155,26 @@ export class Effects {
     }
   }
 
+  /** The line of a Sniper all the way to the wall, also while it has no target. Thin, so that it is not taken for a shot. */
+  private drawSight(from: Pose, muzzle: Point, map: MapData): void {
+    const reach = rayWalls(from.x, from.y, from.dirX, from.dirY, map.walls, visionRange('sniper'));
+    if (reach <= muzzle.x) return;
+    const start = muzzleAt(muzzle, from.x, from.y, from.dirX, from.dirY);
+    const x = from.x + from.dirX * reach;
+    const y = from.y + from.dirY * reach;
+    this.graphics.lineStyle(3, COLOR.danger, 0.75).lineBetween(start.x, start.y, x, y);
+    this.graphics.fillStyle(COLOR.danger, 0.9).fillCircle(x, y, 4);
+  }
+
   /** progress runs from 0 at lock-on to 1 at the shot. */
-  private drawAimingLine(from: Pose, to: Pose, progress: number): void {
+  private drawAimingLine(from: Pose, to: Pose, progress: number, muzzle: Point): void {
     const g = this.graphics;
     // Stop at the ring of the target, so that the robot stays visible.
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
     const edge = Math.min(1, MEMBER_RING / distance);
     const x = to.x + (from.x - to.x) * edge;
     const y = to.y + (from.y - to.y) * edge;
-    const start = distance > SENTRY.muzzle.x + MEMBER_RING ? muzzleAt(SENTRY.muzzle, from.x, from.y, from.dirX, from.dirY) : from;
+    const start = distance > muzzle.x + MEMBER_RING ? muzzleAt(muzzle, from.x, from.y, from.dirX, from.dirY) : from;
     g.lineStyle(16 + 16 * progress, COLOR.danger, 0.15 + 0.25 * progress);
     g.lineBetween(start.x, start.y, x, y);
     g.lineStyle(6 + 8 * progress, COLOR.danger, 0.65 + 0.35 * progress);
@@ -144,7 +195,7 @@ export class Effects {
       const fade = 1 - tracer.age / tracer.life;
       const guard = shot.by === 'guard';
       const color = guard ? COLOR.danger : memberColor(shot.index);
-      const from = barrel(shot, guard ? SENTRY.muzzle : MEMBER_MUZZLE);
+      const from = barrel(shot, tracer.muzzle);
       g.lineStyle(guard ? 16 : 9, color, 0.6 * fade).lineBetween(from.x, from.y, shot.x2, shot.y2);
       g.lineStyle(guard ? 6 : 3, COLOR.white, fade).lineBetween(from.x, from.y, shot.x2, shot.y2);
       if (tracer.age < FLASH_MS) {
@@ -156,6 +207,40 @@ export class Effects {
       tracer.age += deltaMs;
     }
     if (this.tracers.length > 0) this.tracers = this.tracers.filter((t) => t.age < t.life);
+  }
+
+  private drawSparks(deltaMs: number): void {
+    const g = this.graphics;
+    for (const spark of this.sparks) {
+      const t = spark.age / SPARK_MS;
+      const fade = 1 - t;
+      g.fillStyle(SPARK, 0.55 * fade).fillCircle(spark.x, spark.y, 20 * fade + 4);
+      g.fillStyle(COLOR.white, fade).fillCircle(spark.x, spark.y, 9 * fade + 2);
+      for (let i = 0; i < SPARK_RAYS; i++) {
+        // Half a circle, back towards whoever fired.
+        const angle = spark.angle + (i / (SPARK_RAYS - 1) - 0.5) * Math.PI;
+        const from = settings.reducedMotion ? 14 : 8 + 26 * t;
+        const to = from + (10 + 6 * (i % 3)) * fade;
+        const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+        g.lineStyle(4, i % 2 === 0 ? COLOR.white : SPARK, fade);
+        g.lineBetween(spark.x + dx * from, spark.y + dy * from, spark.x + dx * to, spark.y + dy * to);
+      }
+      spark.age += deltaMs;
+    }
+    if (this.sparks.length > 0) this.sparks = this.sparks.filter((spark) => spark.age < SPARK_MS);
+  }
+
+  /** The ring ends where the alarm ends: guards outside it have not heard anything. */
+  private drawAlarms(deltaMs: number): void {
+    const g = this.graphics;
+    for (const alarm of this.alarms) {
+      const t = alarm.age / ALARM_MS;
+      const way = settings.reducedMotion ? 1 : 1 - (1 - t) ** 2;
+      g.lineStyle(10, COLOR.danger, 0.7 * (1 - t)).strokeCircle(alarm.x, alarm.y, SIM.scoutAlarmRange * way);
+      g.lineStyle(3, COLOR.white, 0.7 * (1 - t)).strokeCircle(alarm.x, alarm.y, SIM.scoutAlarmRange * way);
+      alarm.age += deltaMs;
+    }
+    if (this.alarms.length > 0) this.alarms = this.alarms.filter((alarm) => alarm.age < ALARM_MS);
   }
 
   private drawPieces(deltaMs: number): void {

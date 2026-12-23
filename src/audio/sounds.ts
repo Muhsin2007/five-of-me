@@ -1,7 +1,7 @@
 /** Every effect of the game as numbers. AudioEngine turns them into sound; nothing is downloaded. */
 
 export type Cue =
-  | 'shot' | 'guardShot' | 'hit' | 'lock' | 'memberDied' | 'hold' | 'capture'
+  | 'shot' | 'guardShot' | 'hit' | 'blocked' | 'lock' | 'alarm' | 'memberDied' | 'hold' | 'capture'
   | 'win' | 'loss' | 'round' | 'lastSeconds' | 'hover' | 'click';
 
 /** One oscillator, or filtered noise, that glides from one pitch to another and fades out. */
@@ -51,6 +51,15 @@ export const SOUNDS: Readonly<Record<Cue, Sound>> = {
       { wave: 'triangle', from: 1400, to: 1400, at: 0.05, length: 0.16, gain: 0.2 },
     ],
   },
+  // Metal: high notes that do not fit together, the lowest one rings on.
+  blocked: {
+    priority: 3, gap: 0.05,
+    parts: [
+      { wave: 'noise', from: 6200, to: 3800, length: 0.05, gain: 0.25 },
+      note('square', 2093, 0, 0.05, 0.07),
+      note('sine', 2093, 0, 0.32, 0.2), note('sine', 3310, 0, 0.22, 0.14), note('sine', 5127, 0, 0.13, 0.1),
+    ],
+  },
   // The sound to react to: two short high notes, unlike anything else in the game.
   lock: {
     priority: 9, gap: 0.08,
@@ -58,6 +67,15 @@ export const SOUNDS: Readonly<Record<Cue, Sound>> = {
       { wave: 'square', from: 1175, length: 0.07, gain: 0.2 },
       { wave: 'square', from: 1760, at: 0.075, length: 0.12, gain: 0.22 },
       { wave: 'sine', from: 1760, at: 0.075, length: 0.2, gain: 0.25 },
+    ],
+  },
+  // A short siren, up and down. Lower and longer than the warning before a shot.
+  alarm: {
+    priority: 8, gap: 0.2,
+    parts: [
+      { wave: 'sawtooth', from: 520, to: 880, length: 0.17, gain: 0.16 },
+      { wave: 'sawtooth', from: 880, to: 520, at: 0.15, length: 0.17, gain: 0.16 },
+      { wave: 'sawtooth', from: 520, to: 880, at: 0.3, length: 0.24, gain: 0.16 },
     ],
   },
   memberDied: {

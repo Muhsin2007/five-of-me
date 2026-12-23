@@ -1,6 +1,7 @@
 import { SIM } from '../config';
 import { length, lineOfSight, rayCircle, rayWalls, resolveCircle } from './geometry';
-import type { Input, Member, SimState } from './types';
+import { kindAt } from './kinds';
+import type { Guard, Input, Member, SimState } from './types';
 
 /** Apply one tick of input to a living member. null means its recording is over. */
 export function stepMember(state: SimState, index: number, input: Input | null): void {
@@ -96,13 +97,26 @@ function shoot(state: SimState, index: number, dx: number, dy: number): void {
     }
   }
 
-  state.events.push({
-    type: 'shot', by: 'member', index, hit: victim >= 0,
-    x1: m.x, y1: m.y, x2: m.x + dx * reach, y2: m.y + dy * reach,
-  });
-  if (victim >= 0) {
+  const x = m.x + dx * reach;
+  const y = m.y + dy * reach;
+  const blocked = victim >= 0 && kindAt(state.map, victim) === 'shield' && isInFront(state.guards[victim]!, m);
+  state.events.push({ type: 'shot', by: 'member', index, hit: victim >= 0 && !blocked, x1: m.x, y1: m.y, x2: x, y2: y });
+  if (blocked) {
+    state.events.push({ type: 'blocked', guard: victim, by: index, x, y });
+  } else if (victim >= 0) {
     state.guards[victim]!.alive = false;
     state.kills += 1;
     state.events.push({ type: 'guardDied', guard: victim, by: index });
   }
+}
+
+/**
+ * Whether the Shield covers a shot from this member. Where the member stands
+ * decides, not the exact line of the shot: somebody who touches the machine
+ * could otherwise fire past the edge of the shield.
+ */
+function isInFront(g: Guard, m: Member): boolean {
+  const dx = m.x - g.x;
+  const dy = m.y - g.y;
+  return dx * g.dirX + dy * g.dirY >= SIM.shieldFrontCos * length(dx, dy);
 }

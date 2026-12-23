@@ -1,6 +1,6 @@
 import type { SimState } from './types';
 
-const MODE = { watch: 0, locked: 1, linger: 2 } as const;
+const MODE = { watch: 0, locked: 1, linger: 2, alert: 3 } as const;
 const OUTCOME = { running: 0, won: 1, lost: 2 } as const;
 
 /** FNV-1a over the exact bits of every number that defines the state. */
@@ -42,6 +42,11 @@ export function hashState(state: SimState): string {
     add(g.timer);
     add(g.patrolIndex);
     add(g.patrolWait);
+    // Both are 0 otherwise. Hashes of maps without a Scout stay what they were.
+    if (g.mode === 'alert') {
+      add(g.alertX);
+      add(g.alertY);
+    }
   }
   return (hash >>> 0).toString(16).padStart(8, '0');
 }

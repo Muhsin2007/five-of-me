@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { routeProblems } from '../scripts/bots';
 import { HUD } from '../src/config';
 import { MAPS } from '../src/maps';
-import type { GuardSpec, MapData } from '../src/maps/types';
+import type { GuardKind, GuardSpec, MapData } from '../src/maps/types';
 import { validateMap } from '../src/maps/validate';
 import { guardAt, makeMap } from './helpers';
 
@@ -69,6 +69,7 @@ describe('validateMap', () => {
       ['A member cannot walk from the spawn to the site']],
     ['four guards', { guards: GUARDS.slice(1) }, ['There are 4 guards instead of 5']],
     ['six guards', { guards: [...GUARDS, guardAt(1300, 700)] }, ['There are 6 guards instead of 5']],
+    ['a guard of an unknown kind', { guards: first({ kind: 'dragon' as GuardKind }) }, ['Guard 1 is of the unknown kind dragon']],
     ['a guard without a direction', { guards: first({ faceX: 0, faceY: 0 }) }, ['Guard 1 has no facing direction']],
     ['a patrol stop without a direction', {
       guards: first({ patrol: [stop(800, 200), { ...stop(900, 200), faceX: 0 }] }),

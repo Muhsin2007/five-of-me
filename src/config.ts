@@ -42,6 +42,18 @@ export const SIM = {
   guardTurnCos: 0.9986295347545738,
   guardTurnSin: 0.052335956242943835,
   guardPatrolSpeed: 1.6,
+
+  // The guard numbers above are those of the Sentry. The other kinds only differ in what follows.
+  /** Shield, half angle 75 degrees: a shot fired from inside this angle in front of it is blocked. */
+  shieldFrontCos: 0.25881904510252074,
+  /** The Sniper sees far, but only 8 degrees to each side. */
+  sniperVisionRange: 900,
+  sniperConeCos: 0.9902680687415704,
+  sniperAimTicks: 60,
+  /** The Scout never shoots. Guards without a target turn to what it has found if they are this close. */
+  scoutAlarmRange: 450,
+  /** They watch that place this long, counted from when they face it. */
+  alarmWatchTicks: 90,
 } as const;
 
 /** Numbers that only affect pacing and presentation, never the simulation. */

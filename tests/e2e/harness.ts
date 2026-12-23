@@ -1,5 +1,5 @@
 import { MAPS } from '../../src/maps';
-import { digestRuns, type RunDigest } from '../helpers';
+import { ALL_KINDS, digestRuns, type RunDigest } from '../helpers';
 
 declare global {
   interface Window {
@@ -8,4 +8,4 @@ declare global {
   }
 }
 
-window.__digests = digestRuns(MAPS);
+window.__digests = digestRuns([...MAPS, ALL_KINDS]);

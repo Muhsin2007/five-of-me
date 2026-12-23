@@ -1,4 +1,4 @@
-import type { GuardSpec, MapData } from '../src/maps/types';
+import type { GuardKind, GuardSpec, MapData } from '../src/maps/types';
 import { SIM } from '../src/config';
 import { hashState } from '../src/sim/hash';
 import { length, lineOfSight } from '../src/sim/geometry';
@@ -23,9 +23,26 @@ export function makeMap(parts: Partial<MapData> = {}): MapData {
   };
 }
 
-export function guardAt(x: number, y: number, faceX = -1, faceY = 0): GuardSpec {
-  return { x, y, faceX, faceY };
+export function guardAt(x: number, y: number, faceX = -1, faceY = 0, kind?: GuardKind): GuardSpec {
+  return { x, y, faceX, faceY, ...(kind && { kind }) };
 }
+
+/** Every kind of guard close together, so that shields, long lines and alarms meet each other. */
+export const ALL_KINDS: MapData = makeMap({
+  id: 'all-kinds',
+  site: { x: 560, y: 250, r: 90 },
+  walls: [{ x: 420, y: 250, w: 40, h: 170 }, { x: 420, y: 520, w: 40, h: 170 }, { x: 860, y: 560, w: 200, h: 40 }],
+  guards: [
+    guardAt(620, 470, -1, 0, 'scout'),
+    guardAt(780, 330, -1, 0, 'shield'),
+    { ...guardAt(800, 620, 0, 1, 'shield'), patrol: [
+      { x: 800, y: 620, faceX: -1, faceY: 0, wait: 40 }, { x: 640, y: 720, faceX: 0, faceY: -1, wait: 60 },
+    ] },
+    guardAt(1400, 200, -1, 0.06, 'sniper'),
+    guardAt(1000, 250, 0, 1),
+    guardAt(1300, 700, -1, -1, 'scout'),
+  ],
+});
 
 /** Teleport a member. Tests use it to set up a situation without walking there. */
 export function place(state: SimState, member: number, x: number, y: number): void {

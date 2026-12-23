@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Motion, RECOIL_MS, pulse } from '../src/render/motion';
+import { Motion, RECOIL_MS, SPIN_MS, pulse } from '../src/render/motion';
 
 const FRAME = 1000 / 60;
 const SPEED = 0.2;
@@ -42,6 +42,23 @@ describe('movements of a unit', () => {
     expect(back).toBeLessThanOrEqual(4);
     motion.advance(FRAME * 2, 0);
     expect(motion.posture(false).back).toBe(0);
+  });
+
+  it('turns once around itself for an alarm, and faces the same way again afterwards', () => {
+    const motion = new Motion(true);
+    motion.spin();
+    let before = 0;
+    for (let t = FRAME; t < SPIN_MS; t += FRAME) {
+      motion.advance(FRAME, 0);
+      const { turn } = motion.posture(false);
+      expect(turn).toBeGreaterThan(before);
+      before = turn;
+      expect(motion.posture(true).turn).toBe(0);
+    }
+    expect(before).toBeGreaterThan(Math.PI * 1.9);
+    expect(before).toBeLessThanOrEqual(Math.PI * 2);
+    motion.advance(FRAME * 2, 0);
+    expect(motion.posture(false).turn).toBe(0);
   });
 
   it('only hovers if it is a machine that hovers', () => {

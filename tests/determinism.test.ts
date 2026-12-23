@@ -3,11 +3,11 @@ import { MAPS } from '../src/maps';
 import { hashState } from '../src/sim/hash';
 import { createState } from '../src/sim/sim';
 import type { SimState } from '../src/sim/types';
-import { ScriptedRun, digestRuns, guardAt, makeMap } from './helpers';
+import { ALL_KINDS, ScriptedRun, digestRuns, guardAt, makeMap } from './helpers';
 
 const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
 
-describe.each(MAPS.map((m) => [m.id, m] as const))('determinism on %s', (_, map) => {
+describe.each([...MAPS, ALL_KINDS].map((m) => [m.id, m] as const))('determinism on %s', (_, map) => {
   it('gives the same hash at every tick when a run is repeated', () => {
     for (const seed of SEEDS) {
       const first = new ScriptedRun(map, seed).finish();
@@ -55,8 +55,36 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('determinism on %s', (_, map)
 });
 
 describe('digests and hashing', () => {
+  it('meets blocked shots and alarms in the room with every kind', () => {
+    const total = { blocked: 0, alarm: 0, alert: 0, sniperShots: 0 };
+    for (const seed of SEEDS) {
+      const script = new ScriptedRun(ALL_KINDS, seed);
+      while (script.advance()) {
+        const { events, guards } = script.run.sim;
+        total.alert += guards.filter((g) => g.mode === 'alert').length;
+        for (const e of events) {
+          if (e.type === 'blocked' || e.type === 'alarm') total[e.type] += 1;
+          if (e.type === 'shot' && e.by === 'guard' && e.index === 3) total.sniperShots += 1;
+        }
+      }
+    }
+    for (const [what, count] of Object.entries(total)) expect(count, what).toBeGreaterThan(0);
+  });
+
+  it('covers the place that an alerted guard watches', () => {
+    const state = createState(makeMap({ guards: [guardAt(800, 450)] }), 1);
+    const g = state.guards[0]!;
+    g.mode = 'alert';
+    const hashes = [hashState(state)];
+    g.alertX = 5;
+    hashes.push(hashState(state));
+    g.alertY = 5;
+    hashes.push(hashState(state));
+    expect(new Set(hashes).size).toBe(3);
+  });
+
   it('gives every seeded run its own digest', () => {
-    const digests = digestRuns(MAPS);
+    const digests = digestRuns([...MAPS, ALL_KINDS]);
     expect(new Set(digests.map((d) => d.rolling)).size).toBe(digests.length);
   });
 

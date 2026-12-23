@@ -24,6 +24,12 @@ const FIELDS: readonly Field[] = [
   field('SIM', 'guardLingerTicks', 0, 180),
   field('SIM', 'guardVisionRange', 200, 900, 10),
   field('SIM', 'guardConeCos', 0.5, 0.99, 0.005),
+  field('SIM', 'sniperVisionRange', 200, 1600, 10),
+  field('SIM', 'sniperConeCos', 0.9, 0.999, 0.001),
+  field('SIM', 'sniperAimTicks', 6, 120),
+  field('SIM', 'shieldFrontCos', -0.9, 0.99, 0.01),
+  field('SIM', 'scoutAlarmRange', 100, 1000, 10),
+  field('SIM', 'alarmWatchTicks', 0, 300),
   field('SIM', 'guardRadius', 10, 40),
   field('SIM', 'guardPatrolSpeed', 0.5, 5, 0.1),
   field('SIM', 'memberSpeed', 2, 9, 0.1),
@@ -41,6 +47,8 @@ const STYLE = `
   #tuning { position: fixed; top: 8px; right: 8px; padding: 12px; width: 400px; max-height: calc(100vh - 40px);
     overflow: auto; background: #10131bf0; color: #fff; font: 13px system-ui, sans-serif; border-radius: 8px; touch-action: auto; }
   #tuning[hidden] { display: none; }
+  /* The list scrolls, so that the panel never grows over the buttons of the game below it. */
+  #tuning .fields { max-height: min(390px, 50vh); overflow: auto; }
   #tuning label { display: grid; grid-template-columns: 170px 1fr 70px; gap: 8px; align-items: center; margin: 4px 0; }
   #tuning .changed { color: #ffe14a; }
   #tuning input[type=number] { width: 64px; }
@@ -58,7 +66,10 @@ export class TuningPanel {
     this.root.hidden = true;
     const title = document.createElement('strong');
     title.textContent = 'Tuning panel (F2)';
-    this.root.append(title, this.status, ...FIELDS.map((f) => this.createRow(f)),
+    const fields = document.createElement('div');
+    fields.className = 'fields';
+    fields.append(...FIELDS.map((f) => this.createRow(f)));
+    this.root.append(title, this.status, fields,
       this.createButton('Restart round', () => this.restartRound()),
       this.createButton('Reset to defaults', () => this.reset()),
       this.createButton('Copy JSON', () => void this.copy()));

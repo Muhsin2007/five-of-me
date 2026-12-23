@@ -38,6 +38,27 @@ describe('what a run sounds like', () => {
     expect(tension.at(-1)).toBe(0);
   });
 
+  it('sounds like metal when a Shield blocks a shot, and not like a hit', () => {
+    const { of } = listen(makeMap({ guards: [guardAt(400, 450, -1, 0, 'shield')] }), () => fire(400, 450));
+    expect(of('blocked').length).toBeGreaterThan(0);
+    expect(of('blocked').map(({ tick }) => tick)).toEqual(of('shot').map(({ tick }) => tick));
+    expect(of('hit')).toHaveLength(0);
+  });
+
+  it('rises for as long as the aim of a Sniper takes', () => {
+    const { of, tension } = listen(makeMap({ guards: [guardAt(900, 450, -1, 0, 'sniper')] }), () => go(100, 450));
+    const [lock] = of('lock');
+    expect(of('guardShot')[0]!.tick - lock!.tick).toBe(SIM.sniperAimTicks);
+    const half = SIM.sniperAimTicks / 2;
+    expect(tension[lock!.tick - 1 + half]).toBeCloseTo(0.5, 9);
+  });
+
+  it('plays an alarm for a Scout instead of the warning, because nobody is about to be shot', () => {
+    const { of, tension } = listen(makeMap({ guards: [guardAt(400, 450, -1, 0, 'scout')] }), () => go(100, 450));
+    expect([of('alarm').length, of('lock').length, of('guardShot').length]).toEqual([1, 0, 0]);
+    expect(new Set(tension)).toEqual(new Set([0]));
+  });
+
   it('is quiet while nobody aims, and counts the last three seconds', () => {
     const { of, tension } = listen(makeMap(), () => go(100, 450));
     expect(new Set(tension)).toEqual(new Set([0]));

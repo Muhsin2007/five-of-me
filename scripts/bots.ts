@@ -2,6 +2,7 @@
 import { SIM } from '../src/config';
 import type { MapData } from '../src/maps/types';
 import { length, lineOfSight } from '../src/sim/geometry';
+import { coneCos, kindAt, visionRange } from '../src/sim/kinds';
 import { createRun, isLiveAlive, liveIndex, nextRound, stepRun } from '../src/sim/run';
 import type { RunState } from '../src/sim/run';
 import type { Input } from '../src/sim/types';
@@ -79,10 +80,11 @@ function chooseRoute(progress: readonly number[], random: () => number): number 
 
 /** Whether a living guard could see a member at this place now. */
 function isWatched(run: RunState, x: number, y: number): boolean {
-  return run.sim.guards.some((g) => {
+  return run.sim.guards.some((g, i) => {
+    const kind = kindAt(run.map, i);
     const distance = length(x - g.x, y - g.y);
-    return g.alive && distance <= SIM.guardVisionRange
-      && (x - g.x) * g.dirX + (y - g.y) * g.dirY >= SIM.guardConeCos * distance
+    return g.alive && distance <= visionRange(kind)
+      && (x - g.x) * g.dirX + (y - g.y) * g.dirY >= coneCos(kind) * distance
       && lineOfSight(g.x, g.y, x, y, run.map.walls);
   });
 }

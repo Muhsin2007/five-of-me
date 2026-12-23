@@ -1,5 +1,6 @@
 import { HUD, SIM } from '../config';
 import { length, lineOfSight } from '../sim/geometry';
+import { KINDS, kindOf } from '../sim/kinds';
 import { createState, step } from '../sim/sim';
 import type { MapData, Rect } from './types';
 
@@ -45,6 +46,7 @@ function checkGuards(map: MapData): string[] {
   const problems: string[] = [];
   if (map.guards.length !== 5) problems.push(`There are ${map.guards.length} guards instead of 5`);
   map.guards.forEach((guard, i) => {
+    if (!KINDS.includes(kindOf(guard))) problems.push(`Guard ${i + 1} is of the unknown kind ${guard.kind}`);
     if (isZero(guard)) problems.push(`Guard ${i + 1} has no facing direction`);
     guard.patrol?.forEach((stop, k) => {
       if (isZero(stop)) problems.push(`Patrol stop ${k + 1} of guard ${i + 1} has no facing direction`);

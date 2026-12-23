@@ -24,6 +24,7 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | M4, second part: settings module and idle timer with unit tests, settings screen, return to the menu when nobody plays, browser tests | Claude Code (lead, in the Claude desktop app) | The settings and the timer are small modules without Phaser or a clock, so every rule has a unit test. The browser tests wait the real 10, 15 and 60 seconds | Older browser tests leave the mouse still for longer than the game now allows. They got a visitor who counts as present; only the idle tests let that visitor walk away |
 | 2026-12-23 | M5: artwork (heroes, enemies, floor, walls, site, title, logo) | Claude, with Blender | Modelled in Blender with Claude. The models are in `art/source` | |
 | 2026-12-23 | M5, part A: pictures in the game, loading screen, movements, effects, intro, menu, portraits, tests | Claude Code (environment not confirmed yet) | Only the drawing changed, behind the interface prepared in M4. `SIM.version` is still 2, and old runs and demo runs stay valid | The browser tests found a result line that was cut off beside the portraits, and two mistakes from M4 in the timer that returns to the menu. All fixed |
+| 2026-12-23 | M5, part B: Shield, Sniper and Scout with rules, drawing, sounds and tests | Claude Code (environment not confirmed yet) | New rules in the simulation, but the three present maps have Sentries only and give the same results as before. `SIM.version` is still 2 | The browser tests found that the longer tuning panel covered a button of the game. Fixed in the panel, not in the test |
 
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
@@ -135,3 +136,22 @@ An honest record of which tool did what. Tools are logged only when they were re
   for each test. The second full run: 153 passed, 1 failed, 2 skipped. In the failed one the admin screen in
   WebKit closed after 71.5 s instead of at most 63 s. Repeated alone it passed twice. The likely cause is the
   busy computer, because the timer ignores gaps of more than a second, but this was not proven.
+
+## Decisions made during M5, part B
+- For the Shield it counts where the shooter stands, not the exact line of the shot. Otherwise somebody
+  who touches the machine could fire past the edge of the shield. Exactly 75 degrees is still blocked.
+- The alarm goes through walls. It also reaches guards that linger after losing a target, other Scouts,
+  and guards that already watch the place of an earlier alarm.
+- The 90 ticks of an alarm begin when the guard faces the place. The time to turn there comes on top.
+- A Scout raises a new alarm each time it locks on again.
+- The thin line of the Sniper shows where it looks, also without a target. While it aims, the usual
+  strong line to the target is added.
+- 60 scripted runs on the three present maps gave the same hashes before and after the change, so stored
+  runs and demo runs stay valid.
+- Measured as in part A, on a temporary map with six guards of all kinds: 16.7 ms per frame on average and
+  16.8 ms at the 99th percentile, with 5 members. The champion was missing in this measurement, because
+  no stored win fits that map.
+- Browser tests in Chromium, Firefox and WebKit: 152 passed, 2 failed, 2 skipped (no Web Audio in the
+  WebKit of Playwright). Both failures were the covered button. After the fix the tests of the panel
+  passed in all three browsers. The full run was not repeated after this change to the panel.
+- The new sounds have not been judged by ear.

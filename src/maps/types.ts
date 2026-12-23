@@ -14,7 +14,11 @@ export interface PatrolPoint {
   readonly wait: number;
 }
 
+export type GuardKind = 'sentry' | 'shield' | 'sniper' | 'scout';
+
 export interface GuardSpec {
+  /** A Sentry if it is left out. */
+  readonly kind?: GuardKind;
   readonly x: number;
   readonly y: number;
   /** Facing direction, any non-zero length. */

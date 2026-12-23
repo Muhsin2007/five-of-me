@@ -24,7 +24,8 @@ export interface Member {
   holding: boolean;
 }
 
-export type GuardMode = 'watch' | 'locked' | 'linger';
+/** alert: a Scout has raised the alarm, and the guard watches the place where it saw somebody. */
+export type GuardMode = 'watch' | 'locked' | 'linger' | 'alert';
 
 export interface Guard {
   x: number;
@@ -36,8 +37,11 @@ export interface Guard {
   mode: GuardMode;
   /** Member index the guard is locked on, or -1. */
   target: number;
-  /** locked: ticks since lock-on. linger: ticks left. */
+  /** locked: ticks since lock-on. linger: ticks left. alert: ticks left once it faces the place. */
   timer: number;
+  /** The place to watch while the mode is alert, otherwise 0. */
+  alertX: number;
+  alertY: number;
   patrolIndex: number;
   patrolWait: number;
 }
@@ -54,7 +58,11 @@ export type SimEvent =
       y2: number;
       hit: boolean;
     }
+  /** A Shield has stopped the shot that ends at (x, y). It comes right after that shot, which counts as no hit. */
+  | { type: 'blocked'; guard: number; by: number; x: number; y: number }
   | { type: 'lock'; guard: number; member: number }
+  /** A Scout has seen somebody at (x, y). It comes right after its lock. */
+  | { type: 'alarm'; guard: number; x: number; y: number }
   | { type: 'guardDied'; guard: number; by: number }
   | { type: 'memberDied'; member: number; by: number }
   | { type: 'hold'; member: number };

@@ -13,6 +13,7 @@ const RECOIL = 4;
 /** The way back takes longer than the kick. */
 const KICK = 0.25;
 const HOVER_MS = 2600;
+export const SPIN_MS = 700;
 
 export interface Posture {
   /** Factor for the size. */
@@ -32,6 +33,7 @@ export class Motion {
   /** 0 standing, 1 walking. */
   private walking = 0;
   private sinceShot = Infinity;
+  private sinceSpin = Infinity;
   private time: number;
 
   /** `offset` keeps units that hover from moving in step. */
@@ -43,11 +45,17 @@ export class Motion {
     this.sinceShot = 0;
   }
 
+  /** Turns once around itself. The ring of a Scout does that when it raises the alarm. */
+  spin(): void {
+    this.sinceSpin = 0;
+  }
+
   /** `distance` is how far the unit has moved in these ms. */
   advance(deltaMs: number, distance: number): void {
     if (deltaMs <= 0) return;
     this.time += deltaMs;
     this.sinceShot += deltaMs;
+    this.sinceSpin += deltaMs;
     const goal = !this.hovers && distance > WALKING * deltaMs ? 1 : 0;
     const change = deltaMs / EASE_MS;
     this.walking += Math.max(-change, Math.min(goal - this.walking, change));
@@ -62,7 +70,7 @@ export class Motion {
     return {
       // Two steps per stride, so the body bobs twice while it sways once.
       scale: 1 + BOB * this.walking * Math.sin(angle * 2) + BOB * 0.5 * height,
-      turn: SWAY * this.walking * Math.sin(angle),
+      turn: SWAY * this.walking * Math.sin(angle) + spun(this.sinceSpin / SPIN_MS),
       back: RECOIL * recoil(this.sinceShot / RECOIL_MS),
       height,
     };
@@ -72,6 +80,11 @@ export class Motion {
 function recoil(t: number): number {
   if (t >= 1) return 0;
   return t < KICK ? t / KICK : (1 - t) / (1 - KICK);
+}
+
+/** A whole turn that starts fast and comes to rest. */
+function spun(t: number): number {
+  return t >= 1 ? 0 : (1 - (1 - t) ** 2) * Math.PI * 2;
 }
 
 /** Swings between 0 and 1 once per `period`. */

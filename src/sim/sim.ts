@@ -34,6 +34,8 @@ export function createState(map: MapData, members: number): SimState {
         mode: 'watch' as const,
         target: -1,
         timer: 0,
+        alertX: 0,
+        alertY: 0,
         patrolIndex: 0,
         patrolWait: 0,
       };

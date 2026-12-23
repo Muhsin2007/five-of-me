@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import { SIM } from '../config';
-import type { MapData } from '../maps/types';
+import type { GuardKind, MapData } from '../maps/types';
 import { settings } from '../settings';
 import { rayWalls } from '../sim/geometry';
+import { coneCos, kindAt, kindOf, visionRange } from '../sim/kinds';
 import type { SimEvent, SimState } from '../sim/types';
-import { SENTRY, UNIT_SCALE, memberKey, shadowOf } from './art';
+import { GUARD_ART, UNIT_SCALE, memberKey, shadowOf } from './art';
 import { createBackdrop } from './backdrop';
 import { Motion, pulse } from './motion';
 import { COLOR, DEPTH, FONT, MEMBER_RING, memberColor } from './palette';
@@ -53,7 +54,7 @@ export class WorldView implements World {
       body: scene.add.image(0, 0, key).setDepth(DEPTH.units).setVisible(false),
       motion: new Motion(),
     });
-    this.guards = map.guards.map(() => figure(SENTRY.key));
+    this.guards = map.guards.map((spec) => figure(GUARD_ART[kindOf(spec)].key));
     // The live player is the last member, so it ends up on top of its clones.
     this.members = Array.from({ length: SIM.maxMembers }, (_, i) => figure(memberKey(i)));
     for (let i = 0; i < SIM.maxMembers; i++) {
@@ -71,6 +72,7 @@ export class WorldView implements World {
   add(events: readonly SimEvent[]): void {
     for (const event of events) {
       if (event.type === 'shot') (event.by === 'guard' ? this.guards : this.members)[event.index]?.motion.shoot();
+      else if (event.type === 'alarm') this.guards[event.guard]?.motion.spin();
     }
   }
 
@@ -82,7 +84,7 @@ export class WorldView implements World {
 
     this.drawSite(sim);
     sim.guards.forEach((g, i) => {
-      if (g.alive) this.drawCone(poses.guards[i]!, g.mode === 'locked');
+      if (g.alive) this.drawCone(poses.guards[i]!, kindAt(this.map, i), g.mode === 'locked');
       else this.drawWreck(poses.guards[i]!);
     });
     ghost?.sim.members.forEach((m, i) => {
@@ -108,7 +110,7 @@ export class WorldView implements World {
     this.poses = poses;
     this.last = { members: [], guards: [] };
     this.members.forEach((figure) => { figure.motion = new Motion(); });
-    this.guards.forEach((figure, i) => { figure.motion = new Motion(true, i * 0.37); });
+    this.guards.forEach((figure, i) => { figure.motion = new Motion(GUARD_ART[kindAt(this.map, i)].hovers, i * 0.37); });
   }
 
   private place({ body, shadow, motion }: Figure, p: Pose | undefined, before: Pose | undefined, alive: boolean | undefined, delta: number): void {
@@ -128,11 +130,12 @@ export class WorldView implements World {
   }
 
   /** The seen area: a fan of rays, each cut off by the first wall it meets. */
-  private drawCone(p: Pose, locked: boolean): void {
+  private drawCone(p: Pose, kind: GuardKind, locked: boolean): void {
     const g = this.ground;
-    const halfAngle = Math.acos(SIM.guardConeCos);
+    const halfAngle = Math.acos(coneCos(kind));
+    const range = visionRange(kind);
     const from = Math.atan2(p.dirY, p.dirX) - halfAngle;
-    g.fillRadialGradient(p.x, p.y, 0, SIM.guardVisionRange, [
+    g.fillRadialGradient(p.x, p.y, 0, range, [
       { color: COLOR.danger, alpha: locked ? 0.62 : 0.42 },
       { color: COLOR.danger, alpha: locked ? 0.32 : 0.17 },
     ]);
@@ -142,7 +145,7 @@ export class WorldView implements World {
       const angle = from + (2 * halfAngle * i) / (CONE_RAYS - 1);
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
-      const reach = rayWalls(p.x, p.y, dx, dy, this.map.walls, SIM.guardVisionRange);
+      const reach = rayWalls(p.x, p.y, dx, dy, this.map.walls, range);
       g.lineTo(p.x + dx * reach, p.y + dy * reach);
     }
     g.closePath();
