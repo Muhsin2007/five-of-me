@@ -5,7 +5,7 @@ import type { Input, SimState } from './types';
 
 /**
  * A run: up to five rounds on one map. Pure logic, no clock and no rendering,
- * so the game, the tests and later the leaderboard verification share it.
+ * so the game, the tests and the leaderboard verification share it.
  */
 export interface RunState {
   readonly map: MapData;
@@ -17,10 +17,17 @@ export interface RunState {
   /** 1-based round number. The team has exactly this many members. */
   round: number;
   finished: boolean;
+  /** Most guards eliminated in one round of this run. */
+  bestKills: number;
+  /** Most capture ticks reached in one round of this run. */
+  bestCapture: number;
 }
 
 export function createRun(map: MapData): RunState {
-  return { map, recordings: [], current: [], sim: createState(map, 1), round: 1, finished: false };
+  return {
+    map, recordings: [], current: [], sim: createState(map, 1), round: 1, finished: false,
+    bestKills: 0, bestCapture: 0,
+  };
 }
 
 /** Index of the live player: always the last member. */
@@ -43,7 +50,9 @@ export function stepRun(run: RunState, live: Input): void {
   } else {
     inputs.push(null);
   }
-  const { outcome } = step(run.sim, inputs);
+  const { outcome, kills, capture } = step(run.sim, inputs);
+  run.bestKills = Math.max(run.bestKills, kills);
+  run.bestCapture = Math.max(run.bestCapture, capture);
   run.finished = outcome === 'won' || (outcome === 'lost' && run.round >= SIM.maxMembers);
 }
 
