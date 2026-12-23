@@ -30,6 +30,20 @@ export function placeAmong(run: Run, others: readonly Run[]): { place: number; o
   return { place: above + 1, of: rivals.length + 1 };
 }
 
+/**
+ * The wins on a map, best first. Demo runs come after all players: they are only
+ * the ones to beat until somebody has won there.
+ */
+export function winsToBeat(runs: readonly Run[]): Run[] {
+  const wins = runs.filter((run) => run.won).sort(compareRuns);
+  return [...wins.filter((run) => run.source === 'player'), ...wins.filter((run) => run.source === 'demo')];
+}
+
+/** What to show behind the menu, best first: the runs of that day, then the demo runs. */
+export function runsToShow(runs: readonly Run[], day: number): Run[] {
+  return [...playedOn(runs, day).sort(compareRuns), ...runs.filter((run) => run.source === 'demo').sort(compareRuns)];
+}
+
 export interface Row {
   readonly run: Run;
   /** Place among players, or null for a demo run. */

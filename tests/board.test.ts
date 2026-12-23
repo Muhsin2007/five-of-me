@@ -16,6 +16,7 @@ const [A, B, C] = [2, 4, 8].map((seed): Run =>
 /** Storage in memory. It answers later, like the real one. All items belong to the first map. */
 class FakeStorage implements RunStorage {
   readonly saved: Run[] = [];
+  readonly removed: string[] = [];
   readonly asked: [string, number][] = [];
   constructor(private readonly items: unknown[] = []) {}
 
@@ -25,6 +26,9 @@ class FakeStorage implements RunStorage {
   }
   async save(run: Run): Promise<void> {
     this.saved.push(run);
+  }
+  async remove(ids: readonly string[]): Promise<void> {
+    this.removed.push(...ids);
   }
 }
 
@@ -126,6 +130,60 @@ describe('a board with working storage', () => {
   });
 });
 
+describe('deleting runs', () => {
+  it('takes them off the board and out of storage, and keeps the others', async () => {
+    const storage = new FakeStorage([A, B]);
+    const board = new Board(open(storage), []);
+    await board.ready;
+    const { revision } = board;
+    const done = board.remove([A.id]);
+    expect(ids(board)).toEqual([B.id]);
+    expect(board.played).toEqual([B]);
+    expect(board.revision).toBeGreaterThan(revision);
+    await done;
+    expect(storage.removed).toEqual([A.id]);
+  });
+
+  it('does not bring a run back that storage delivers after it was deleted', async () => {
+    const storage = new FakeStorage([A, B]);
+    const board = new Board(open(storage), []);
+    await board.remove([A.id]);
+    await board.ready;
+    expect(ids(board)).toEqual([B.id]);
+  });
+
+  it('deletes a new run only after it has been saved, so that it cannot stay behind', async () => {
+    const order: string[] = [];
+    const storage: RunStorage = {
+      load: async () => [],
+      save: async () => { await Promise.resolve(); order.push('save'); },
+      remove: async () => { order.push('remove'); },
+    };
+    const board = new Board(open(storage), []);
+    board.add(A);
+    await board.remove([A.id]);
+    expect(order).toEqual(['save', 'remove']);
+    expect(ids(board)).toEqual([]);
+  });
+
+  it('never deletes a demo run', async () => {
+    const demo = { ...B, source: 'demo' as const };
+    const board = new Board(open(new FakeStorage([A])), [demo]);
+    await board.ready;
+    await board.remove([A.id, demo.id]);
+    expect(ids(board)).toEqual([demo.id]);
+    expect(board.played).toEqual([]);
+  });
+
+  it('works in memory without storage', async () => {
+    expectedWarnings = 1;
+    const board = new Board(broken, []);
+    board.add(A);
+    await expect(board.remove([A.id])).resolves.toBeUndefined();
+    expect(ids(board)).toEqual([]);
+  });
+});
+
 describe('a board without storage', () => {
   it('works in memory when there is no IndexedDB', async () => {
     expect(globalThis.indexedDB).toBeUndefined();
@@ -140,7 +198,7 @@ describe('a board without storage', () => {
   it.each<[string, () => Promise<RunStorage>]>([
     ['open fails', broken],
     ['open throws at once', () => { throw new Error('Not a promise'); }],
-    ['load fails', open({ load: broken, save: async () => {} })],
+    ['load fails', open({ load: broken, save: async () => {}, remove: async () => {} })],
   ])('works in memory when %s', async (_, failing) => {
     expectedWarnings = 1;
     const board = new Board(failing, []);
@@ -169,7 +227,7 @@ describe('storage that is slow or loses its connection', () => {
     const wait = new Promise<void>((resolve) => { answer = resolve; });
     const board = new Board(async () => {
       if (slowPart === 'open') await wait;
-      return { load: (...board) => wait.then(() => storage.load(...board)), save: (run) => storage.save(run) };
+      return { load: (...board) => wait.then(() => storage.load(...board)), save: (run) => storage.save(run), remove: (ids) => storage.remove(ids) };
     }, []);
     const { revision } = board;
     const before = board.add(A);
@@ -218,7 +276,7 @@ describe('storage that is slow or loses its connection', () => {
 
   it('opens storage once more when a save fails, and goes on with the new connection', async () => {
     const second = new FakeStorage();
-    const opening = inTurn(open({ load: async (mapId) => (mapId === C.mapId ? [C] : []), save: broken }), open(second));
+    const opening = inTurn(open({ load: async (mapId) => (mapId === C.mapId ? [C] : []), save: broken, remove: broken }), open(second));
     const board = new Board(opening, []);
     await board.add(A).stored;
     await board.add(B).stored;
@@ -229,10 +287,10 @@ describe('storage that is slow or loses its connection', () => {
   });
 
   it.each<[string, () => Promise<RunStorage>]>([
-    ['opening', broken], ['saving', open({ load: async () => [], save: broken })],
+    ['opening', broken], ['saving', open({ load: async () => [], save: broken, remove: broken })],
   ])('gives up, but keeps every run, when %s fails the second time', async (_, again) => {
     expectedWarnings = 1;
-    const opening = inTurn(open({ load: async (mapId) => (mapId === C.mapId ? [C] : []), save: broken }), again);
+    const opening = inTurn(open({ load: async (mapId) => (mapId === C.mapId ? [C] : []), save: broken, remove: broken }), again);
     const board = new Board(opening, []);
     await board.ready;
     expect(board.persistent).toBe(true);
@@ -251,7 +309,7 @@ it('has the demo runs from the start', async () => {
 });
 
 describe('a retry shared by several runs', () => {
-  const failing: RunStorage = { load: async () => [], save: broken };
+  const failing: RunStorage = { load: async () => [], save: broken, remove: broken };
 
   it('opens storage once more, not once per run, and warns once', async () => {
     expectedWarnings = 1;

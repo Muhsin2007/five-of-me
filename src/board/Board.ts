@@ -25,7 +25,9 @@ export class Board {
 
   private list: Run[] = [];
   private storage: RunStorage | null = null;
-  /** Runs are written one after another, so that they share one retry. */
+  /** Ids that were deleted here. Stored runs may still be on their way from storage. */
+  private readonly removed = new Set<string>();
+  /** Changes are written one after another, so that they share one retry. */
   private writing: Promise<void>;
 
   constructor(
@@ -50,7 +52,20 @@ export class Board {
     if (!isValidNick(run.nick) || isBlockedNick(run.nick)) throw new Error('This nick is not allowed');
     if (this.list.some((other) => other.id === run.id)) throw new Error('This run is already on the board');
     this.list.push(run);
-    return { run, stored: this.store(run) };
+    return { run, stored: this.queue((storage) => storage.save(run)) };
+  }
+
+  /** All runs of players on this device, for the staff. */
+  get played(): Run[] {
+    return [...this.list];
+  }
+
+  /** Deletes runs of players for good. Demo runs cannot be deleted. Settles when storage has done it too. */
+  remove(ids: readonly string[]): Promise<void> {
+    for (const id of ids) this.removed.add(id);
+    this.list = this.list.filter((run) => !this.removed.has(run.id));
+    this.revision++;
+    return this.queue((storage) => storage.remove(ids));
   }
 
   private async load(): Promise<void> {
@@ -59,7 +74,7 @@ export class Board {
       const storage = await this.open();
       const boards = await Promise.all(MAPS.map((map) => storage.load(map.id, SIM.version)));
       const known = new Set(this.list.map((run) => run.id));
-      this.list.push(...boards.flat().filter(isRun).filter((run) => !known.has(run.id)));
+      this.list.push(...boards.flat().filter(isRun).filter((run) => !known.has(run.id) && !this.removed.has(run.id)));
       this.storage = storage;
       this.persistent = true;
       this.revision++;
@@ -70,19 +85,19 @@ export class Board {
     }
   }
 
-  private store(run: Run): Promise<void> {
-    this.writing = this.writing.then(() => this.write(run));
+  private queue(change: (storage: RunStorage) => Promise<void>): Promise<void> {
+    this.writing = this.writing.then(() => this.write(change));
     return this.writing;
   }
 
-  private async write(run: Run): Promise<void> {
+  private async write(change: (storage: RunStorage) => Promise<void>): Promise<void> {
     if (!this.storage) return;
     const slow = this.warnWhenSlow();
     try {
-      await this.storage.save(run).catch(async () => {
+      await change(this.storage).catch(async () => {
         // The browser may have closed the connection. Try once more with a new one.
         this.storage = await this.open();
-        await this.storage.save(run);
+        await change(this.storage);
       });
       this.persistent = true;
     } catch (error) {

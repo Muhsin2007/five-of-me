@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SIM } from '../src/config';
-import { TOP, boardRows, compareRuns, placeAmong, playedOn } from '../src/board/ranking';
+import { TOP, boardRows, compareRuns, placeAmong, playedOn, runsToShow, winsToBeat } from '../src/board/ranking';
 import { describeResult } from '../src/board/text';
 import type { Run } from '../src/board/types';
 import { createRun, nextRound, stepRun, type RunState } from '../src/sim/run';
@@ -141,6 +141,26 @@ describe('playedOn', () => {
   });
   it('leaves demo runs out', () => {
     expect(playedOn([win(1, 500, { createdAt: day, source: 'demo' })], day)).toEqual([]);
+  });
+});
+
+describe('the champion and the run behind the menu', () => {
+  const day = new Date(2026, 11, 23, 15).getTime();
+  const demoWin = win(1, 300, { source: 'demo', createdAt: day });
+  const demoLoss = loss(4, 100, { source: 'demo', createdAt: day });
+  const slow = win(4, 700, { createdAt: day });
+  const fast = win(2, 600, { createdAt: day });
+  const old = win(1, 400, { createdAt: new Date(2026, 11, 22, 15).getTime() });
+  const lost = loss(3, 0, { createdAt: day });
+  const all = [demoLoss, lost, slow, demoWin, old, fast];
+
+  it('beats every player before any demo run, and never a lost run', () => {
+    expect(winsToBeat(all)).toEqual([old, fast, slow, demoWin]);
+    expect(winsToBeat([lost, demoLoss])).toEqual([]);
+  });
+  it('shows the best run of the day first, also a lost one, then the demo runs', () => {
+    expect(runsToShow(all, day)).toEqual([fast, slow, lost, demoWin, demoLoss]);
+    expect(runsToShow([old, demoWin], day)).toEqual([demoWin]);
   });
 });
 

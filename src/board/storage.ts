@@ -13,6 +13,8 @@ export interface RunStorage {
   /** Whatever is stored for one board. The caller has to check every item. */
   load(mapId: string, simVersion: number): Promise<unknown[]>;
   save(run: Run): Promise<void>;
+  /** Deletes for good. Unknown ids are fine. */
+  remove(ids: readonly string[]): Promise<void>;
 }
 
 /** May take long, or never answer: another tab can hold the database, or the computer is busy. */
@@ -29,6 +31,10 @@ export async function openStorage(): Promise<RunStorage> {
     load: (mapId, simVersion) => db.getAllFromIndex('runs', 'board', [mapId, simVersion]),
     save: async (run) => {
       await db.put('runs', run);
+    },
+    remove: async (ids) => {
+      const tx = db.transaction('runs', 'readwrite');
+      await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
     },
   };
 }
