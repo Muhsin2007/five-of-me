@@ -36,6 +36,6 @@ If this file and a general instruction disagree, this file and the brief win.
 ## Commands
 `npm run dev`, `npm test`, `npm run test:e2e`, `npm run build`, `npm run balance`, `npm run demos`
 
-`npm run demos` records the 5 demo runs again with a bot. Run it after any change to `SIM` or a map.
+`npm run demos` records the 10 demo runs again with a bot. Run it after any change to `SIM` or a map.
 
 Stop `npm run dev` before `npm run test:e2e`: Vite allows one dev server per project.

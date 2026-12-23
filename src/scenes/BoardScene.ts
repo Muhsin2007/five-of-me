@@ -5,6 +5,7 @@ import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
 import { getMap } from '../maps';
 import { Button } from '../render/Button';
+import { fitText } from '../render/fit';
 import { label } from '../render/label';
 import { COLOR } from '../render/palette';
 import { ClickLock } from './ClickLock';
@@ -17,7 +18,8 @@ const TABS: readonly { tab: Tab; text: string }[] = [
 ];
 const FIRST_ROW = 205;
 const ROW_STEP = 50;
-const ROW_WIDTH = 1120;
+const ROW_WIDTH = 1420;
+const NICK_WIDTH = 510;
 
 /** The leaderboard. A click on a row plays that run. */
 export class BoardScene extends Phaser.Scene {
@@ -39,7 +41,7 @@ export class BoardScene extends Phaser.Scene {
   create(data: BoardData): void {
     this.view = data;
     this.tab = data.tab ?? null;
-    this.lock = new ClickLock();
+    this.lock = new ClickLock(this);
     const ready = this.lock.isOpen;
     this.content = [];
     const { width, height } = this.scale;
@@ -97,8 +99,10 @@ export class BoardScene extends Phaser.Scene {
     const middle = this.scale.width / 2;
     const left = middle - ROW_WIDTH / 2;
     const mine = run.id === this.view.ownId;
-    const text = (x: number, content: string, color?: string): void => {
-      this.content.push(label(this, x, y, 31, content, color, 0).setDepth(22));
+    const text = (x: number, content: string, color?: string): Phaser.GameObjects.Text => {
+      const item = label(this, x, y, 31, content, color, 0).setDepth(22);
+      this.content.push(item);
+      return item;
     };
     this.content.push(new Button(this, middle, y, ROW_WIDTH, ROW_STEP - 5, '', () => this.watch(run), {
       name: `row ${run.nick}`,
@@ -107,9 +111,9 @@ export class BoardScene extends Phaser.Scene {
       hover: mine ? COLOR.ownHover : COLOR.buttonHover,
     }));
     if (place !== null) text(left + 24, `#${place}`);
-    text(left + 140, run.nick);
-    text(left + 270, describeResult(run, getMap(run.mapId).guards.length));
-    if (run.source === 'demo') text(left + 910, 'DEMO', '#ffe14a');
+    fitText(text(left + 130, run.nick), NICK_WIDTH);
+    text(left + 670, describeResult(run, getMap(run.mapId).guards.length));
+    if (run.source === 'demo') text(left + 1240, 'DEMO', '#ffe14a');
     const arrow = this.add.triangle(left + ROW_WIDTH - 40, y, 0, 0, 0, 24, 20, 12, 0xc4cbdb).setDepth(22);
     this.content.push(arrow);
   }

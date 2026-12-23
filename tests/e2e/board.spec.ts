@@ -34,21 +34,20 @@ test('a run gets a nick, stays on the board after a reload, and its replay ends 
   expect(result).toMatch(/^Lost - \d\/5 guards, \d+% captured$/);
   expect(place).toBe('You are #1 of 1 today');
 
-  // A nick from the blocklist is refused.
-  await typeNick(page, 'KKK');
-  await clickButton(page, 'Save');
+  // A nick with a word from the blocklist is refused as soon as it is typed, and cannot be saved.
+  await typeNick(page, 'Z7FUCK');
   await expect.poll(() => texts(page)).toContain('Please pick another nick');
-  await typeNick(page, 'Z7');
   await clickButton(page, 'Save');
-  // Two characters are not enough: nothing happens.
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.__fiveOfMe!.scenes)).toEqual(['play', 'results']);
-  await typeNick(page, 'Q');
+  for (let i = 0; i < 4; i++) await clickButton(page, 'Delete');
+  await expect.poll(() => texts(page)).not.toContain('Please pick another nick');
+  await typeNick(page, 'QUICKFOX');
   await clickButton(page, 'Save');
 
   await waitForScenes(page, ['play', 'board']);
   const board = await texts(page);
-  expect(board).toEqual(expect.arrayContaining(['#1', 'Z7Q', result, 'Play again', 'Watch replay']));
+  expect(board).toEqual(expect.arrayContaining(['#1', 'Z7QUICKFOX', result, 'Play again', 'Watch replay']));
   expect(board.join()).not.toContain('Storage is unavailable');
   expect(board).not.toContain('DEMO');
 
@@ -56,7 +55,7 @@ test('a run gets a nick, stays on the board after a reload, and its replay ends 
   await waitForScenes(page, ['play']);
   await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
-  await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['#1', 'Z7Q', result]));
+  await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['#1', 'Z7QUICKFOX', result]));
 
   const stored = await page.evaluate(() => {
     const { board: all } = window.__fiveOfMe!;
@@ -64,7 +63,7 @@ test('a run gets a nick, stays on the board after a reload, and its replay ends 
     return mine.map(({ won, kills, captureTicks }) => ({ won, best: [kills, captureTicks] }));
   });
   expect(stored).toHaveLength(1);
-  await clickButton(page, 'row Z7Q');
+  await clickButton(page, 'row Z7QUICKFOX');
   const end = await watchToTheEnd(page);
   expect(end).toMatchObject(stored[0]!);
   expect(end.texts).toContain(result);
@@ -125,15 +124,15 @@ test('demo runs are labelled, not numbered, and replay to the result on the boar
   await waitForScenes(page, ['play', 'board']);
   // Nobody has played today, so the board opens on "All time".
   const board = await texts(page);
-  expect(board.filter((text) => text === 'DEMO')).toHaveLength(5);
+  expect(board.filter((text) => text === 'DEMO')).toHaveLength(10);
   expect(board.filter((text) => text.startsWith('#'))).toEqual([]);
 
   const first = await page.evaluate(() => {
-    const run = window.__fiveOfMe!.board.runs('three-lanes').find((r) => r.nick === 'BT1')!;
+    const run = window.__fiveOfMe!.board.runs('three-lanes').find((r) => r.nick === 'ROCKETBOT')!;
     return { won: run.won, tick: run.timeTicks, best: [run.kills, run.captureTicks] };
   });
   expect(first.won).toBe(true);
-  await clickButton(page, 'row BT1');
+  await clickButton(page, 'row ROCKETBOT');
   const end = await watchToTheEnd(page);
   expect(end).toMatchObject(first);
   expect(board).toContain(end.texts.find((text) => text.includes(' of me - ')));
@@ -172,34 +171,69 @@ test('a run that does not match its inputs is not saved', async ({ page }) => {
   expect(saved).toBe(0);
 });
 
+test('a very long nick can be typed on a keyboard, is kept whole and fits the screen', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await startByClick(page);
+  await loseRun(page);
+  const nick = 'WWWWWWWWWW'.repeat(12);
+  await page.keyboard.type(`${nick}X-`.toLowerCase());
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await waitForScenes(page, ['play', 'board']);
+  const saved = await page.evaluate(() =>
+    window.__fiveOfMe!.board.runs('three-lanes').filter((run) => run.source === 'player').map((run) => run.nick));
+  expect(saved).toEqual([nick]);
+  expect((await texts(page)).filter((text) => /^W+\.\.\.$/.test(text))).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
 test('leftover clicks and double clicks do not reach the next screen', async ({ page }) => {
   await open(page);
   await startByClick(page);
   // Keep clicking where "Skip" is going to appear, like a player who is still shooting.
   const skip = await toPage(page, { x: 620, y: 825 });
   await page.evaluate(() => {
-    const seen = window as unknown as { early?: string[] };
-    const watch = (): void => {
-      if (window.__fiveOfMe!.scenes.includes('results')) {
-        // The screen has just opened: click at once, inside the page, without any delay from the test.
-        const canvas = document.querySelector('canvas')!;
-        const box = canvas.getBoundingClientRect();
-        const at = { clientX: box.x + (620 / 1600) * box.width, clientY: box.y + (825 / 900) * box.height };
-        const send = (type: string, buttons: number): void => {
-          canvas.dispatchEvent(new MouseEvent(type, { ...at, button: 0, buttons, bubbles: true, cancelable: true }));
-        };
-        send('mousemove', 0);
-        setTimeout(() => send('mousedown', 1), 60);
-        setTimeout(() => send('mouseup', 0), 120);
-        setTimeout(() => { seen.early = window.__fiveOfMe!.scenes; }, 350);
-      } else {
-        requestAnimationFrame(watch);
+    // Preparing the screen takes longer than the pause for clicks, as on a slow computer.
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function slow(this: CanvasRenderingContext2D, ...args) {
+      if (args[0] === 'Pick your nick') {
+        CanvasRenderingContext2D.prototype.fillText = draw;
+        const end = performance.now() + 600;
+        while (performance.now() < end);
       }
+      draw.apply(this, args);
+    };
+    const seen = window as unknown as { early?: number };
+    const click = (): void => {
+      const canvas = document.querySelector('canvas')!;
+      const box = canvas.getBoundingClientRect();
+      const at = { clientX: box.x + (620 / 1600) * box.width, clientY: box.y + (825 / 900) * box.height };
+      for (const [type, buttons] of [['mousemove', 0], ['mousedown', 1], ['mouseup', 0]] as const) {
+        canvas.dispatchEvent(new MouseEvent(type, { ...at, button: 0, buttons, bubbles: true, cancelable: true }));
+      }
+      seen.early = (seen.early ?? 0) + 1;
+    };
+    // Clicks on every frame of the first 300 ms, inside the page: a test that clicks from outside may be late.
+    const clickOn = (since: number): void => {
+      if (performance.now() - since > 300) return;
+      click();
+      requestAnimationFrame(() => clickOn(since));
+    };
+    const watch = (): void => {
+      if (!window.__fiveOfMe!.scenes.includes('results')) {
+        requestAnimationFrame(watch);
+        return;
+      }
+      // The first picture was just drawn. Now the page hangs for longer than the pause for clicks.
+      const end = performance.now() + 600;
+      while (performance.now() < end);
+      requestAnimationFrame(() => clickOn(performance.now()));
     };
     watch();
   });
   await loseRun(page);
-  expect(await page.evaluate(() => (window as unknown as { early?: string[] }).early)).toEqual(['play', 'results']);
+  expect(await page.evaluate(() => (window as unknown as { early?: number }).early)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__fiveOfMe!.scenes)).toEqual(['play', 'results']);
 
   // "Watch replay" appears under "Skip", so a double click must stop at the board.

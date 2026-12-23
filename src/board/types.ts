@@ -1,7 +1,7 @@
 /** One finished run, as it is stored. The schema comes from section 4 of the brief. */
 export interface Run {
   id: string;
-  /** Exactly 3 characters, A-Z or 0-9. */
+  /** One or more characters, A-Z or 0-9. */
   nick: string;
   won: boolean;
   /** Team size in the final round, 1 to 5. */

@@ -13,6 +13,7 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | M2: input recording, verification, ranking, storage, screens, replay, demo runs, browser tests | Claude Code (lead, in the Claude desktop app) | A recorded run takes a few hundred bytes, and the replay uses the same simulation and drawing as the game | The first nick blocklist refused harmless nicks and was rewritten |
 | 2026-12-23 | M2: unit tests for encoding, verification, ranking, board and nicks | Claude Code subagent (`tester`) | Written from the rules, then checked by putting deliberate bugs into a copy of the source. Found that A22 (reads as AZZ) passed the nick blocklist and that a hanging second attempt to open storage was silent | Both fixed, with tests |
 | 2026-12-23 | M2: code review of the board, replay and screens | Claude Code subagent (`reviewer`) | Found two click bugs that the tests had missed | The pause that ignores leftover clicks after a fight did nothing, and a double click went through to the next screen. Both fixed, with a browser test |
+| 2026-12-23 | Nicks of any length, a stronger nick filter, 10 demo runs | Claude Code (lead, in the Claude desktop app) | The filter finds bad words inside a nick, also with digits for letters. Every word on the list is tested | The first version also refused FIREBALL and DEBUT, and some exceptions let bad words through. Checked against 16,000 words from the documentation of the packages, then fixed. Browser tests found two more bugs: in Safari's engine Backspace left the page, and on a slow computer a leftover click could skip the nick screen. Both fixed, with browser tests |
 | 2026-12-23 | CSV export of the leaderboard (`src/board/csv.ts`, `tests/csv.test.ts`) | Junie | A pure function and 8 tests, written from a task prepared by Claude Code. It does what the task asked, in leaderboard order and without ids or recordings | Nothing had to be changed. Nothing in the game calls it yet: the export button belongs to the Admin screen |
 | 2026-12-23 | Review of the CSV export | Claude Code (in the Claude desktop app) | Read the code and the tests, ran all unit tests and the build | Known and left as is: a stored run with an impossible date, which only editing the browser database by hand can produce, would make the export fail |
 
@@ -27,8 +28,8 @@ An honest record of which tool did what. Tools are logged only when they were re
 
 ## Decisions made during M2
 - **The demo runs were played by a bot, not by people.** They are the "average" bot from
-  `scripts/bots.ts`, picked by `npm run demos`: a typical win for each team size that won, then lost
-  runs until there are five. They pass the same verification as a player's run, carry the label DEMO,
+  `scripts/bots.ts`, picked by `npm run demos`: two middling wins for each team size from 2 to 5,
+  and two lost runs. Their names all end in BOT. They pass the same verification as a player's run, carry the label DEMO,
   have no place number and never count in "of 43 today", so they show up only under "All time".
 - Run `npm run demos` after every change to `SIM` or a map, together with a new `SIM.version`.
   Recordings of another version are left out of the board.
@@ -41,3 +42,6 @@ An honest record of which tool did what. Tools are logged only when they were re
   Now the board warns after 3 s, keeps waiting, and saves everything once storage answers.
 - Stored runs are checked for their shape when the board loads, and simulated again only when their
   replay is opened. Someone who edits the browser database by hand can still show a false number.
+- Nicks can have any length since the person asked for it (the brief said 3 characters, and was
+  updated). The board shortens a long nick on screen only. No word list is complete: the filter
+  covers English, Russian and Uzbek in Latin letters, and a few words of other languages.

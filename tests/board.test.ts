@@ -90,7 +90,8 @@ describe('a board with working storage', () => {
     ['a blocked nick', { nick: 'ASS' }],
     ['a blocked nick with digits', { nick: 'A55' }],
     ['a nick in small letters', { nick: 'ace' }],
-    ['a nick that is too long', { nick: 'ACES' }],
+    ['a long nick with a blocked word inside', { nick: 'XXSUPERSH1TXX' }],
+    ['a nick with a space', { nick: 'ACE S' }],
     ['no nick', { nick: '' }],
   ])('neither lists nor saves a run with %s', async (_, change) => {
     const storage = new FakeStorage();

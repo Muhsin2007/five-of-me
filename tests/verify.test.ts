@@ -190,14 +190,17 @@ it('rejects a won run whose winning round is swapped with the first', () => {
 describe('demo runs', () => {
   const demos = loadDemoRuns();
 
-  it('are five, each with its own id and nick', () => {
-    expect(demos).toHaveLength(5);
-    expect(new Set(demos.map((run) => run.id)).size).toBe(5);
-    expect(new Set(demos.map((run) => run.nick)).size).toBe(5);
+  it('are ten, each with its own id and nick', () => {
+    expect(demos).toHaveLength(10);
+    expect(demos.filter((run) => run.won)).toHaveLength(8);
+    expect(new Set(demos.map((run) => run.id)).size).toBe(10);
+    expect(new Set(demos.map((run) => run.nick)).size).toBe(10);
   });
 
   it.each(demos.map((run) => [run.nick, run] as const))('%s is labelled, has a fair nick and passes', (nick, run) => {
     expect(run.source).toBe('demo');
+    // Nobody should take a sample run for a person.
+    expect(nick).toMatch(/BOT$/);
     expect(isValidNick(nick)).toBe(true);
     expect(isBlockedNick(nick)).toBe(false);
     expect(verifyRun(run)).toEqual(run);

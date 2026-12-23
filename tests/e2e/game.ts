@@ -20,8 +20,8 @@ export async function open(page: Page): Promise<void> {
 
 export async function waitForScenes(page: Page, scenes: string[]): Promise<void> {
   await expect.poll(() => page.evaluate(() => window.__fiveOfMe?.scenes), { timeout: 15_000 }).toEqual(scenes);
-  // A menu ignores clicks for a moment after it opens.
-  if (scenes.length > 1) await page.waitForTimeout(500);
+  // A menu ignores clicks for 400 ms after its first picture.
+  if (scenes.length > 1) await page.waitForTimeout(600);
 }
 
 /** From map units to page pixels. */

@@ -29,7 +29,7 @@ The fantasy to protect in every decision: **"I am my own team."**
 ### Controls: mouse only (touch must work too)
 - The character walks towards the cursor and faces it.
 - Holding the button makes the character stop and shoot towards the cursor. You either move or shoot, never both.
-- No keyboard is needed to play. The only text entry is the 3-letter nick, also doable by mouse.
+- No keyboard is needed to play. The only text entry is the nick, also doable by mouse.
 
 ### Capture
 - The site is a circle. While at least one living team member (live or clone) is inside, capture progress grows. It needs 2.5 s in total.
@@ -91,7 +91,7 @@ Clones, replays and the leaderboard all depend on it.
 ```ts
 interface Run {
   id: string;
-  nick: string;            // exactly 3 characters, A-Z or 0-9
+  nick: string;            // one or more characters, A-Z or 0-9
   won: boolean;
   members: number;         // 1-5, team size in the final round
   timeTicks: number;       // winning round; 720 if lost
@@ -110,13 +110,13 @@ Encode inputs compactly (delta or run-length) and test the round trip.
 
 - Stored in IndexedDB on the device, works fully offline and survives reloads. If storage is unavailable, fall back to memory and show a small notice. The game must never fail because of storage.
 - Tabs: "Today" (local date) and "All time". Separate per map and per `simVersion`.
-- After a run show the position at once ("You are #7 of 43 today"), then ask for a nick with a 3-slot arcade picker. Skipping saves the run as "YOU".
+- After a run show the position at once ("You are #7 of 43 today"), then ask for a nick of any length, picked from a grid of letters or typed. Skipping saves the run as "YOU".
 - Show the top 10. If the player is lower, add their own row beneath.
-- Reject offensive nicks with a short local blocklist.
+- Reject offensive nicks with a local blocklist that also finds bad words inside longer nicks.
 - **Verification:** before a run is saved, re-simulate its inputs and store the re-simulated result, not the one reported by the UI. Be honest in the docs: this protects against bugs and simple tampering, not against a determined cheater on their own device.
 - **Watch replay:** any leaderboard row can be played back. The attract screen loops the best run of the day.
 - **Beat the champion:** optional mode after a loss or from the board. The leader's winning team is shown as a faint outline, simulated in a separate world so it cannot affect the player's run.
-- **Demo rows:** a fresh browser has an empty board, so ship 5 sample runs. They must be real recorded runs that pass verification, visibly labelled DEMO, never counted in "of 43 today", and never presented as real visitors or professional players.
+- **Demo rows:** a fresh browser has an empty board, so ship 10 sample runs, mostly wins. They must be real recorded runs that pass verification, visibly labelled DEMO, never counted in "of 43 today", and never presented as real visitors or professional players.
 - **Admin screen**, opened by holding a corner for 3 s: delete a row, clear today (with confirmation), export CSV, choose the active map, toggle sound.
 
 ## 6. Booth behaviour

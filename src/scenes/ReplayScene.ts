@@ -5,6 +5,7 @@ import { FLOW } from '../config';
 import { getMap } from '../maps';
 import { Effects } from '../render/Effects';
 import { Hud } from '../render/Hud';
+import { fitText } from '../render/fit';
 import { label } from '../render/label';
 import { DEPTH } from '../render/palette';
 import { Poses } from '../render/poses';
@@ -41,7 +42,7 @@ export class ReplayScene extends Phaser.Scene {
 
   create({ run: record, back }: ReplayData): void {
     this.back = back;
-    this.lock = new ClickLock();
+    this.lock = new ClickLock(this);
     this.run = null;
     this.clock = new FixedClock();
     this.lastTime = null;
@@ -61,7 +62,9 @@ export class ReplayScene extends Phaser.Scene {
       this.lastRound = rounds[rounds.length - 1]!;
       this.run = openLastRound(map, rounds);
       this.poses = new Poses(this.run.sim);
-      label(this, map.width / 2, 868, 30, `REPLAY  ${record.nick}  -  click to skip`).setDepth(DEPTH.hud);
+      const nick = label(this, map.width / 2 - 20, 868, 30, `REPLAY  ${record.nick}`, undefined, 1).setDepth(DEPTH.hud);
+      fitText(nick, 700);
+      label(this, map.width / 2 + 20, 868, 30, 'click to skip', '#c4cbdb', 0).setDepth(DEPTH.hud);
     } catch (error) {
       console.warn('The recording cannot be played.', error);
       this.hud.showOverlay('This recording is damaged', 'Click to go back', 0.8);
