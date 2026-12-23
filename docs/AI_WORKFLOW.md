@@ -26,6 +26,7 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | M5, part A: pictures in the game, loading screen, movements, effects, intro, menu, portraits, tests | Claude Code (environment not confirmed yet) | Only the drawing changed, behind the interface prepared in M4. `SIM.version` is still 2, and old runs and demo runs stay valid | The browser tests found a result line that was cut off beside the portraits, and two mistakes from M4 in the timer that returns to the menu. All fixed |
 | 2026-12-23 | M5, part B: Shield, Sniper and Scout with rules, drawing, sounds and tests | Claude Code (environment not confirmed yet) | New rules in the simulation, but the three present maps have Sentries only and give the same results as before. `SIM.version` is still 2 | The browser tests found that the longer tuning panel covered a button of the game. Fixed in the panel, not in the test |
 | 2026-12-23 | M5, part C: two sites, nine levels, Challenge and Free Play, progress on the device, booth mode, tests | Claude Code (environment not confirmed yet) | Six new layouts, tuned with the bots. The bots walk every route of every level | A run in Firefox showed that the click that skips the introduction of an enemy also fired a shot, for as long as the button was held. Fixed in the input, with a unit test and a stricter browser test |
+| 2026-12-23 | M5, part D: balance with three bots, `SIM.version` 3, new demo runs and winning runs, final checks | Claude Code (environment not confirmed yet) | The bots know the new enemies and the two sites. Old scores disappear, as intended | Some levels could first be won in round 1 or along one route only. Their layouts were changed, not the rules |
 
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
@@ -172,3 +173,28 @@ An honest record of which tool did what. Tools are logged only when they were re
   Audio in the WebKit of Playwright). One failure was the shot described above. The other three were in
   WebKit: two idle tests and the 50 runs. They passed when repeated alone with 2 at a time. The likely
   cause is the busy computer, but this was not proven.
+
+## Decisions made during M5, part D
+- Won by round 5 in 1500 runs per level and bot. Bots are not people: this says nothing certain about players.
+
+  | Level | Novice | Average | Strong |
+  |---|---|---|---|
+  | 1 First Steps | 46.5% | 88.9% | 99.3% |
+  | 2 Three Lanes | 52.9% | 75.7% | 95.4% |
+  | 3 Crossfire | 39.3% | 65.6% | 81.3% |
+  | 4 Shield Wall | 33.6% | 63.4% | 81.0% |
+  | 5 Timing | 46.3% | 64.1% | 83.3% |
+  | 6 Long Shot | 23.2% | 55.3% | 93.3% |
+  | 7 Alarm | 20.8% | 50.1% | 91.2% |
+  | 8 Full House | 31.5% | 46.2% | 73.2% |
+  | 9 Two Places at Once | 4.9% | 39.5% | 79.4% |
+
+- Timing is as hard as Shield Wall for the average bot. That was left alone, because the difference is small.
+- The novice bot wins the last level in 5 of 100 runs only. Whether that is too hard for people is open.
+- `SIM.version` went from 2 to 3 once, at the very end. There are 27 demo runs, 3 per level, and one
+  winning run per level that a unit test plays again.
+- Measured as in part A, on Full House with 5 members, 6 guards and the champion: 16.7 ms per frame on
+  average and 16.8 ms at the 99th percentile.
+- Final checks: 851 unit tests passed. Browser tests in Chromium, Firefox and WebKit, 2 at a time:
+  175 passed, none failed, 2 skipped (no Web Audio in the WebKit of Playwright). The build succeeded.
+- The new sounds have still not been judged by ear.

@@ -116,7 +116,7 @@ Encode inputs compactly (delta or run-length) and test the round trip.
 - **Verification:** before a run is saved, re-simulate its inputs and store the re-simulated result, not the one reported by the UI. Be honest in the docs: this protects against bugs and simple tampering, not against a determined cheater on their own device.
 - **Watch replay:** any leaderboard row can be played back. The attract screen loops the best run of the day.
 - **Beat the champion:** optional mode after a loss or from the board. The leader's winning team is shown as a faint outline, simulated in a separate world so it cannot affect the player's run.
-- **Demo rows:** a fresh browser has an empty board, so ship 5 sample runs per map, mostly wins. They must be real recorded runs that pass verification, visibly labelled DEMO, never counted in "of 43 today", and never presented as real visitors or professional players.
+- **Demo rows:** a fresh browser has an empty board, so ship 3 sample runs per level, mostly wins. They must be real recorded runs that pass verification, visibly labelled DEMO, never counted in "of 43 today", and never presented as real visitors or professional players.
 - **Admin screen**, opened by holding a corner for 3 s: delete a row, clear today (with confirmation), export CSV, choose the active map, toggle sound.
 
 ## 6. Booth behaviour

@@ -8,7 +8,7 @@
  */
 export const SIM = {
   /** Bump whenever simulation behaviour or any number in this block changes. */
-  version: 2,
+  version: 3,
   tickRate: 60,
   roundTicks: 720,
   maxMembers: 5,

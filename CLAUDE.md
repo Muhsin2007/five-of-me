@@ -36,7 +36,7 @@ If this file and a general instruction disagree, this file and the brief win.
 ## Commands
 `npm run dev`, `npm test`, `npm run test:e2e`, `npm run build`, `npm run balance`, `npm run demos`
 
-`npm run demos` lets a bot record the demo runs (5 per map) and the winning run of every map for the
+`npm run demos` lets a bot record the demo runs (3 per level) and the winning run of every level for the
 tests again. Run it after any change to `SIM` or a map, together with a new `SIM.version`.
 
 Stop `npm run dev` before `npm run test:e2e`: Vite allows one dev server per project.
