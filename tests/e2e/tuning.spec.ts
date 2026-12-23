@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clickButton, loseRun, moveTo, open, startByClick, texts, toPage, waitForScenes, watchErrors } from './game';
+import { clickButton, die, loseRun, moveTo, open, startByClick, texts, toPage, waitForScenes, watchErrors } from './game';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -33,10 +33,13 @@ test('a run played with changed values is never saved, even after a reset', asyn
   await expect.poll(() => page.evaluate(() => window.__fiveOfMe!.run.sim.tick)).toBeGreaterThan(5);
   await page.getByText('Reset to defaults').click();
   await expect(aim).toHaveValue('36');
-  await loseRun(page);
+  await die(page, 'results');
   expect(await texts(page)).toContain('This was a practice run, so it was not saved.');
   expect(await savedRuns(page)).toBe(0);
 
+  // The panel covers a button of this screen.
+  await page.keyboard.press('F2');
+  await expect(panel).toBeHidden();
   // The next run is played with the shipped numbers from start to end.
   await clickButton(page, 'Play again');
   await waitForScenes(page, ['play']);

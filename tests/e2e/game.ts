@@ -13,15 +13,30 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** Opens the page and skips the intro with a click. Ends on the main menu. */
 export async function open(page: Page): Promise<void> {
   await page.goto('/');
-  await waitForScenes(page, ['play']);
+  await skipIntro(page);
 }
 
-export async function waitForScenes(page: Page, scenes: string[]): Promise<void> {
-  await expect.poll(() => page.evaluate(() => window.__fiveOfMe?.scenes), { timeout: 15_000 }).toEqual(scenes);
+export async function skipIntro(page: Page): Promise<void> {
+  await expect.poll(() => scenes(page), { timeout: 15_000 }).toEqual(['play', 'intro']);
+  const at = await toPage(page, { x: 60, y: 60 });
+  // The first click may land before the intro listens.
+  await expect(async () => {
+    if ((await scenes(page))?.includes('intro')) await page.mouse.click(at.x, at.y);
+    expect(await scenes(page)).toEqual(['play', 'menu']);
+  }).toPass();
+}
+
+export function scenes(page: Page): Promise<string[] | undefined> {
+  return page.evaluate(() => window.__fiveOfMe?.scenes);
+}
+
+export async function waitForScenes(page: Page, expected: string[]): Promise<void> {
+  await expect.poll(() => scenes(page), { timeout: 15_000 }).toEqual(expected);
   // A menu ignores clicks for 400 ms after its first picture.
-  if (scenes.length > 1) await page.waitForTimeout(600);
+  if (expected.length > 1) await page.waitForTimeout(600);
 }
 
 /** From map units to page pixels. */
@@ -35,11 +50,19 @@ export async function moveTo(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.move(at.x, at.y);
 }
 
-/** Starts the selected map with a click beside the buttons. */
+/** One click on Play in the menu. */
 export async function startByClick(page: Page): Promise<void> {
-  const at = await toPage(page, { x: 800, y: 300 });
-  await page.mouse.click(at.x, at.y);
-  await expect.poll(() => page.evaluate(() => window.__fiveOfMe!.run.sim.tick)).toBeGreaterThan(0);
+  await clickButton(page, 'Play');
+  await waitForScenes(page, ['play']);
+  await expect.poll(() => tick(page)).toBeGreaterThan(0);
+}
+
+export function tick(page: Page): Promise<number> {
+  return page.evaluate(() => window.__fiveOfMe!.run.sim.tick);
+}
+
+export function phase(page: Page): Promise<string> {
+  return page.evaluate(() => window.__fiveOfMe!.phase);
 }
 
 /** Clicks a button of the topmost screen once it is there. */
@@ -69,12 +92,32 @@ const DANGER: Record<string, { x: number; y: number }> = {
 
 /**
  * Loses a whole run quickly: every member walks into the sight of a guard. The
- * run must have been started already. Ends on the results screen.
+ * run must have been started already. Ends on the first screen after it, which
+ * is 'loss', or 'results' for a run that may not be saved.
  */
-export async function loseRun(page: Page): Promise<void> {
+export async function die(page: Page, first: 'loss' | 'results' = 'loss'): Promise<void> {
   const { x, y } = DANGER[await page.evaluate(() => window.__fiveOfMe!.run.map.id)]!;
   await moveTo(page, x - 10, y - 10);
   await moveTo(page, x, y);
   await expect.poll(() => page.evaluate(() => window.__fiveOfMe!.run.finished), { timeout: 60_000 }).toBe(true);
+  await waitForScenes(page, ['play', first]);
+}
+
+/** The same, and on to the results screen. */
+export async function loseRun(page: Page): Promise<void> {
+  await die(page);
+  await clickButton(page, 'Continue');
   await waitForScenes(page, ['play', 'results']);
+}
+
+/** Lets the inputs of a demo win play the selected map. Start the run after this. */
+export async function autopilotWins(page: Page): Promise<{ timeTicks: number; members: number }> {
+  return page.evaluate(async () => {
+    const game = window.__fiveOfMe!;
+    const { decodeRun } = await import('/src/board/record.ts' as string) as typeof import('../../src/board/record');
+    const best = game.board.runs(game.run.map.id).find((run) => run.source === 'demo' && run.won)!;
+    const rounds = decodeRun(best);
+    game.autopilot = (run) => rounds[run.round - 1]?.[run.sim.tick] ?? null;
+    return { timeTicks: best.timeTicks, members: best.members };
+  });
 }

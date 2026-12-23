@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clickButton, loseRun, open, startByClick, texts, toPage, waitForScenes, watchErrors } from './game';
+import { clickButton, die, loseRun, open, skipIntro, startByClick, texts, toPage, waitForScenes, watchErrors } from './game';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -46,7 +46,7 @@ test('a run gets a nick, stays on the board after a reload, and its replay ends 
   expect(board).not.toContain('DEMO');
 
   await page.reload();
-  await waitForScenes(page, ['play']);
+  await skipIntro(page);
   await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
   await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['#1', 'Z7QUICKFOX', result]));
@@ -156,7 +156,7 @@ test('a run that does not match its inputs is not saved', async ({ page }) => {
   await open(page);
   await startByClick(page);
   await page.evaluate(() => { window.__fiveOfMe!.run.bestKills = 5; });
-  await loseRun(page);
+  await die(page, 'results');
   expect(await texts(page)).toContain('This run could not be verified, so it was not saved.');
   await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
@@ -185,13 +185,12 @@ test('a very long nick can be typed on a keyboard, is kept whole and fits the sc
 test('leftover clicks and double clicks do not reach the next screen', async ({ page }) => {
   await open(page);
   await startByClick(page);
-  // Keep clicking where "Skip" is going to appear, like a player who is still shooting.
-  const skip = await toPage(page, { x: 620, y: 825 });
+  // Keep clicking where "Continue" is going to appear, like a player who is still shooting.
   await page.evaluate(() => {
     // Preparing the screen takes longer than the pause for clicks, as on a slow computer.
     const draw = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function slow(this: CanvasRenderingContext2D, ...args) {
-      if (args[0] === 'Pick your nick') {
+      if (args[0] === 'NOT THIS TIME') {
         CanvasRenderingContext2D.prototype.fillText = draw;
         const end = performance.now() + 600;
         while (performance.now() < end);
@@ -202,7 +201,7 @@ test('leftover clicks and double clicks do not reach the next screen', async ({ 
     const click = (): void => {
       const canvas = document.querySelector('canvas')!;
       const box = canvas.getBoundingClientRect();
-      const at = { clientX: box.x + (620 / 1600) * box.width, clientY: box.y + (825 / 900) * box.height };
+      const at = { clientX: box.x + (1000 / 1600) * box.width, clientY: box.y + (580 / 900) * box.height };
       for (const [type, buttons] of [['mousemove', 0], ['mousedown', 1], ['mouseup', 0]] as const) {
         canvas.dispatchEvent(new MouseEvent(type, { ...at, button: 0, buttons, bubbles: true, cancelable: true }));
       }
@@ -215,7 +214,7 @@ test('leftover clicks and double clicks do not reach the next screen', async ({ 
       requestAnimationFrame(() => clickOn(since));
     };
     const watch = (): void => {
-      if (!window.__fiveOfMe!.scenes.includes('results')) {
+      if (!window.__fiveOfMe!.scenes.includes('loss')) {
         requestAnimationFrame(watch);
         return;
       }
@@ -226,11 +225,21 @@ test('leftover clicks and double clicks do not reach the next screen', async ({ 
     };
     watch();
   });
-  await loseRun(page);
+  await die(page);
   expect(await page.evaluate(() => (window as unknown as { early?: number }).early)).toBeGreaterThan(0);
-  expect(await page.evaluate(() => window.__fiveOfMe!.scenes)).toEqual(['play', 'results']);
+  expect(await page.evaluate(() => window.__fiveOfMe!.scenes)).toEqual(['play', 'loss']);
 
-  // "Watch replay" appears under "Skip", so a double click must stop at the board.
+  // The keys for the nick appear under "Continue", so a double click must not type.
+  const button = async (name: string): Promise<{ x: number; y: number }> =>
+    toPage(page, await page.evaluate((n) => window.__fiveOfMe!.buttons[n]!, name));
+  const next = await button('Continue');
+  await page.mouse.dblclick(next.x, next.y, { delay: 40 });
+  await waitForScenes(page, ['play', 'results']);
+  expect(await page.evaluate(() => window.__fiveOfMe!.scenes)).toEqual(['play', 'results']);
+  expect((await texts(page)).filter((text) => text === 'U' || text === 'V')).toEqual(['U', 'V']);
+
+  // "Beat the champion" appears under "Skip", so a double click must stop at the board.
+  const skip = await button('Skip');
   await page.mouse.move(skip.x, skip.y);
   await page.mouse.dblclick(skip.x, skip.y, { delay: 40 });
   await waitForScenes(page, ['play', 'board']);

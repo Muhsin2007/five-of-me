@@ -1,30 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import type {} from '../../src/main';
+import { clickButton, open, startByClick, toPage, waitForScenes, watchErrors } from './game';
 
-/** Collects everything the page complains about. */
-function watchErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console error: ${message.text()}`);
-  });
-  return errors;
-}
-
-/** Opens the game and clicks to start. Returns the centre of the canvas. */
+/** Opens the game and starts a run. Returns the centre of the canvas. */
 async function start(page: Page): Promise<{ x: number; y: number }> {
-  await page.goto('/');
-  await page.waitForFunction(() => window.__fiveOfMe !== undefined);
-  const canvas = page.locator('canvas');
-  await expect(canvas).toBeVisible();
-  const box = (await canvas.boundingBox())!;
-  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  // The first click may land before the scene has been created, so repeat it.
-  await expect(async () => {
-    await page.mouse.click(centre.x, centre.y);
-    expect(await ticksPlayed(page)).toBeGreaterThan(0);
-  }).toPass();
-  return centre;
+  await open(page);
+  await startByClick(page);
+  return toPage(page, { x: 800, y: 450 });
 }
 
 /** Ticks simulated in this run, over all rounds. */
@@ -93,18 +75,50 @@ test('R restarts with a clean run every time', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('a click on the black bars starts the game without shooting', async ({ page }) => {
+test('the black bars skip the intro, and the mouse keeps aiming over them', async ({ page }) => {
+  const errors = watchErrors(page);
   await page.setViewportSize({ width: 800, height: 800 });
   await page.goto('/');
-  await page.waitForFunction(() => window.__fiveOfMe !== undefined);
+  await expect.poll(() => page.evaluate(() => window.__fiveOfMe?.scenes)).toEqual(['play', 'intro']);
   const box = (await page.locator('canvas').boundingBox())!;
   expect(box.y).toBeGreaterThan(40);
   await expect(async () => {
-    await page.mouse.move(400, 20);
-    await page.mouse.down();
-    await page.waitForTimeout(300);
-    expect(await ticksPlayed(page)).toBeGreaterThan(0);
+    if ((await page.evaluate(() => window.__fiveOfMe!.scenes)).includes('intro')) await page.mouse.click(400, 20);
+    expect(await page.evaluate(() => window.__fiveOfMe!.scenes)).toEqual(['play', 'menu']);
   }).toPass();
-  const fired = await page.evaluate(() => window.__fiveOfMe!.run.current.some((i) => i.fire));
-  expect(fired).toBe(false);
+
+  // The click that starts the run does not shoot, and one on a bar aims at the edge of the map.
+  await clickButton(page, 'Play');
+  await expect.poll(() => ticksPlayed(page)).toBeGreaterThan(20);
+  expect(await page.evaluate(() => window.__fiveOfMe!.run.current.some((i) => i.fire))).toBe(false);
+  await page.mouse.move(400, 20);
+  await page.mouse.down();
+  await expect.poll(() => page.evaluate(() => window.__fiveOfMe!.run.current.at(-1))).toMatchObject({ y: 0, fire: true });
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
+test('the intro ends by itself within 2.5 seconds and does not come back between players', async ({ page }) => {
+  // Watched from inside the page, because a busy browser answers a test late. Only frames that still
+  // show the intro count: a slow computer needs a moment to build the menu.
+  await page.addInitScript(() => {
+    const seen: number[] = [];
+    (window as unknown as { introSeen: number[] }).introSeen = seen;
+    const look = (): void => {
+      if (window.__fiveOfMe?.scenes.includes('intro')) seen.push(performance.now());
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => window.__fiveOfMe?.scenes.includes('menu'), undefined, { timeout: 30_000 });
+  const seen = await page.evaluate(() => (window as unknown as { introSeen: number[] }).introSeen);
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.at(-1)! - seen[0]!).toBeLessThan(2500);
+  expect(await page.evaluate(() => window.__fiveOfMe!.scenes)).toEqual(['play', 'menu']);
+  await startByClick(page);
+  await page.keyboard.press('Escape');
+  await waitForScenes(page, ['play', 'pause']);
+  await clickButton(page, 'Main menu');
+  await waitForScenes(page, ['play', 'menu']);
 });

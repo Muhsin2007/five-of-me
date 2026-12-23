@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clickButton, loseRun, open, startByClick, texts, waitForScenes, watchErrors } from './game';
+import { clickButton, loseRun, open, skipIntro, startByClick, texts, waitForScenes, watchErrors } from './game';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -8,10 +8,16 @@ const MAPS = [['three-lanes', 'Three Lanes'], ['crossfire', 'Crossfire'], ['timi
 const mapId = (page: Page): Promise<string> => page.evaluate(() => window.__fiveOfMe!.run.map.id);
 const objects = (page: Page): Promise<number> => page.evaluate(() => window.__fiveOfMe!.objects);
 
+async function openMaps(page: Page): Promise<void> {
+  await clickButton(page, 'Maps');
+  await waitForScenes(page, ['play', 'maps']);
+}
+
 for (const [id, name] of MAPS) {
   test(`a run on ${name} is saved on its own leaderboard only`, async ({ page }) => {
     const errors = watchErrors(page);
     await open(page);
+    await openMaps(page);
     if (id !== 'three-lanes') await clickButton(page, `map ${id}`);
     await expect.poll(() => mapId(page)).toBe(id);
     expect(await page.evaluate(() => window.__fiveOfMe!.run.sim.tick)).toBe(0);
@@ -24,7 +30,7 @@ for (const [id, name] of MAPS) {
 
     // Also after a reload, when the runs come from storage.
     await page.reload();
-    await waitForScenes(page, ['play']);
+    await skipIntro(page);
     await clickButton(page, 'Leaderboard');
     await waitForScenes(page, ['play', 'board']);
     for (const [other, otherName] of MAPS) {
@@ -41,6 +47,7 @@ for (const [id, name] of MAPS) {
 test('one click on a selected map starts it, and Play again keeps it', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
+  await openMaps(page);
   await clickButton(page, 'map timing');
   await expect.poll(() => mapId(page)).toBe('timing');
   await clickButton(page, 'map timing');
@@ -57,6 +64,7 @@ test('one click on a selected map starts it, and Play again keeps it', async ({ 
 test('the leaderboard starts the map it shows, and nothing of the old map remains', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
+  await openMaps(page);
   const before = await objects(page);
   // Three Lanes is selected already: a click on it would start the run.
   for (const id of ['crossfire', 'three-lanes', 'timing']) {
@@ -65,8 +73,13 @@ test('the leaderboard starts the map it shows, and nothing of the old map remain
   }
   expect(await objects(page)).toBe(before);
 
+  // The menu keeps the map, and so does Play.
+  await clickButton(page, 'Main menu');
+  await waitForScenes(page, ['play', 'menu']);
+  expect(await texts(page)).toContain('Map: Timing');
   // A whole run, so that there is something that could be left over.
   await startByClick(page);
+  const playing = await objects(page);
   await loseRun(page);
   expect(await page.evaluate(() => window.__fiveOfMe!.run.recordings.length)).toBeGreaterThan(0);
   await clickButton(page, 'Skip');
@@ -82,8 +95,8 @@ test('the leaderboard starts the map it shows, and nothing of the old map remain
     return { id: run.map.id, simMap: run.sim.map.id, round: run.round, recordings: run.recordings.length, start: [x, y] };
   });
   expect(fresh).toEqual({ id: 'crossfire', simMap: 'crossfire', round: 1, recordings: 0, start: [800, 840] });
-  expect(await objects(page)).toBe(before);
+  expect(await objects(page)).toBe(playing);
   // The cards are gone while playing.
-  expect(await page.evaluate(() => Object.keys(window.__fiveOfMe!.buttons))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(window.__fiveOfMe!.buttons))).toEqual(['pause']);
   expect(errors).toEqual([]);
 });
