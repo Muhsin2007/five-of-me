@@ -149,9 +149,11 @@ Work on one milestone at a time. At the end of each: run the checks, commit loca
 
 **M3. Content and balance.** Three maps with different ideas (distraction, crossfire, timing), a map validator, the tuning pass, and a hidden developer panel for tuning values live.
 
-**M4. Booth and polish.** Attract mode, idle resets, admin screen, visuals, sound, final replay, Beat the champion, PWA.
+**M4. Menus, sound, pause and booth behaviour.** Intro and main menu, pause, settings, synthesised sound and music, the winning round with trails, Beat the champion, idle resets, admin screen, PWA. The simulation, the maps and `SIM` stay as they are.
 
-**M5. Submission.** README, MIT licence, GitHub Pages build with the correct base path, docs, a 3-minute video script, and a draft of the Devpost text.
+**M5. New artwork, new enemies and levels.** A new look for units, walls, floor and menus, more kinds of guards, and a level screen in the menu.
+
+**M6. Submission.** README, MIT licence, GitHub Pages build with the correct base path, docs, a 3-minute video script, and a draft of the Devpost text.
 
 If time runs short, cut in this order: Beat the champion, third map, developer panel. Never cut determinism tests, clean resets, the leaderboard or the final replay.
 
