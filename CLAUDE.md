@@ -35,3 +35,5 @@ If this file and a general instruction disagree, this file and the brief win.
 
 ## Commands
 `npm run dev`, `npm test`, `npm run test:e2e`, `npm run build`, `npm run balance`
+
+Stop `npm run dev` before `npm run test:e2e`: Vite allows one dev server per project.

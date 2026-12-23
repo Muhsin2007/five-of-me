@@ -92,3 +92,19 @@ test('R restarts with a clean run every time', async ({ page }) => {
   await expect.poll(() => ticksPlayed(page)).toBeGreaterThan(last);
   expect(errors).toEqual([]);
 });
+
+test('a click on the black bars starts the game without shooting', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await page.goto('/');
+  await page.waitForFunction(() => window.__fiveOfMe !== undefined);
+  const box = (await page.locator('canvas').boundingBox())!;
+  expect(box.y).toBeGreaterThan(40);
+  await expect(async () => {
+    await page.mouse.move(400, 20);
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    expect(await ticksPlayed(page)).toBeGreaterThan(0);
+  }).toPass();
+  const fired = await page.evaluate(() => window.__fiveOfMe!.run.current.some((i) => i.fire));
+  expect(fired).toBe(false);
+});

@@ -54,6 +54,8 @@ export class PlayScene extends Phaser.Scene {
     this.pointer = new PointerInput(this.input, map);
     this.input.setDefaultCursor('crosshair');
     this.input.on('pointerdown', this.onPointerDown, this);
+    // The black bars beside the picture start and restart the game too.
+    this.input.on('pointerdownoutside', this.onPointerDown, this);
     this.input.keyboard?.on('keydown-R', this.onRestartKey, this);
 
     const { events } = this.game;

@@ -9,7 +9,7 @@ import type { Input } from '../sim/types';
 export class PointerInput {
   /** False until the pointer has been moved in this run: the character stands still. */
   private steering = false;
-  /** True while a press must not shoot, until every button and finger is up. */
+  /** True while the current press must not shoot. Releasing or pressing again ends it. */
   private muted = false;
   private touch = false;
 
@@ -57,9 +57,9 @@ export class PointerInput {
   }
 
   private firing(): boolean {
-    const { mousePointer, pointer1, pointer2 } = this.plugin;
+    const { mousePointer, pointer2 } = this.plugin;
     const pressed = this.touch ? pointer2.isDown : mousePointer.leftButtonDown();
-    if (this.muted && !pressed && !pointer1.isDown) this.muted = false;
+    if (!pressed) this.muted = false;
     return pressed && !this.muted;
   }
 
@@ -70,6 +70,8 @@ export class PointerInput {
 
   private onDown(pointer: Phaser.Input.Pointer): void {
     this.touch = pointer.wasTouch;
+    // A new press may shoot. The click that starts a run is muted right after this, by begin().
+    if (this.touch ? pointer === this.plugin.pointer2 : pointer.button === 0) this.muted = false;
     // A finger that lands is a destination, just like a moved cursor.
     if (this.touch && pointer === this.pointer()) this.steering = true;
   }

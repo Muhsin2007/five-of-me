@@ -21,8 +21,11 @@ export const SIM = {
   /** Ticks a member must stand still before the first shot. */
   memberSettleTicks: 12,
   memberFireIntervalTicks: 15,
-  /** Shorter than guardVisionRange, so guards cannot be sniped from safety. */
-  memberShotRange: 420,
+  /**
+   * A shot reaches guardRadius further than this, to the edge of the body. That
+   * must stay within guardVisionRange, or guards can be sniped from safety.
+   */
+  memberShotRange: 390,
 
   /** Half angle 12 degrees: cone in which an outliving clone auto-fires. */
   holdConeCos: 0.9781476007338057,
