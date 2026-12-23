@@ -11,6 +11,7 @@ class FakePointer {
   y = 0;
   button = 0;
   isDown = false;
+  downTime = 0;
   constructor(readonly wasTouch: boolean) {}
   leftButtonDown(): boolean {
     return this.isDown && this.button === 0;
@@ -23,6 +24,7 @@ class FakePlugin {
   readonly pointer1 = new FakePointer(true);
   readonly pointer2 = new FakePointer(true);
   private readonly handlers = new Map<string, Handler>();
+  private now = 0;
 
   on(name: string, handler: Handler, context: unknown): void {
     this.handlers.set(name, handler.bind(context));
@@ -32,7 +34,14 @@ class FakePlugin {
     this.handlers.get('pointermove')!(pointer);
   }
   press(pointer: FakePointer, button = 0): void {
-    Object.assign(pointer, { button, isDown: true });
+    this.hold(pointer, button);
+    this.report(pointer);
+  }
+  /** The button is down, but only the screen above knows it yet. */
+  hold(pointer: FakePointer, button = 0): void {
+    Object.assign(pointer, { button, isDown: true, downTime: ++this.now });
+  }
+  report(pointer: FakePointer): void {
     this.handlers.get('pointerdown')!(pointer);
   }
 }
@@ -58,6 +67,18 @@ describe('mouse input', () => {
     const { plugin, input, fires } = setup();
     plugin.press(plugin.mousePointer);
     input.begin();
+    expect([fires(), fires()]).toEqual([false, false]);
+    plugin.mousePointer.isDown = false;
+    expect(fires()).toBe(false);
+    plugin.press(plugin.mousePointer);
+    expect(fires()).toBe(true);
+  });
+
+  it('does not shoot with a click on the screen above that arrives after the start', () => {
+    const { plugin, input, fires } = setup();
+    plugin.hold(plugin.mousePointer);
+    input.begin();
+    plugin.report(plugin.mousePointer);
     expect([fires(), fires()]).toEqual([false, false]);
     plugin.mousePointer.isDown = false;
     expect(fires()).toBe(false);

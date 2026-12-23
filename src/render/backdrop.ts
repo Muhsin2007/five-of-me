@@ -17,9 +17,10 @@ export function createBackdrop(scene: Phaser.Scene, map: MapData): Phaser.GameOb
   return [
     paint(scene, map, DEPTH.floor, (g) => {
       paintFloor(g, textures, map);
-      const { x, y, r } = map.site;
-      const size = (textures.get(SITE.key).getSourceImage().width * r) / SITE.circlePx;
-      g.drawImage(imageOf(textures, SITE.key), x - size / 2, y - size / 2, size, size);
+      for (const { x, y, r } of map.sites) {
+        const size = (textures.get(SITE.key).getSourceImage().width * r) / SITE.circlePx;
+        g.drawImage(imageOf(textures, SITE.key), x - size / 2, y - size / 2, size, size);
+      }
       paintWallShadows(g, map);
     }),
     paint(scene, map, DEPTH.walls, (g) => {

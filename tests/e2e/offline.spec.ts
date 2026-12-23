@@ -105,7 +105,7 @@ test('a whole run can be played and is saved while the server is gone', async ({
   // The pictures come from the cache, the intro takes 2.4 s, then the menu is there.
   await page.waitForTimeout(4500);
   await click(page, 300, 402);
-  const danger = await toPage(page, { x: 700, y: 550 });
+  const danger = await toPage(page, { x: 700, y: 650 });
   await expect(async () => {
     await page.mouse.move(danger.x, danger.y);
     await page.waitForTimeout(3000);

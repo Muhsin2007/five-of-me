@@ -12,7 +12,7 @@ import { label } from '../render/label';
 import { COLOR } from '../render/palette';
 import { ClickLock } from './ClickLock';
 import type { FinishedRun } from './FinishedRun';
-import { leaveTo, open, startRun, type BoardData, type FinishedData } from './navigation';
+import { isLevelWon, leaveTo, nextLevel, open, startRun, type BoardData, type FinishedData } from './navigation';
 
 const KEYS_PER_ROW = 12;
 const KEY = 80;
@@ -74,15 +74,19 @@ export class ResultsScene extends Phaser.Scene {
     new Button(this, middle + 460, 375, 160, 100, 'Delete', () => this.erase(), { size: 30, ready });
 
     this.message = label(this, middle, 758, 30, '', '#ffe14a').setName('message');
-    const at = (column: number): number => middle + (column - 1.5) * 310;
+    // After a win in the Challenge there is one more button, which is then the main one.
+    const won = isLevelWon(this, this.finished);
+    const main = { fill: COLOR.own, hover: COLOR.ownHover };
+    const at = (column: number): number => middle + (column - (won ? 2 : 1.5)) * (won ? 292 : 310);
     // Leaving means the same as Skip: the result counts under the default nick.
     const leave = (go: () => void) => () => { this.finished.save(); go(); };
     new Button(this, at(0), 825, 280, 84, 'Main menu', leave(() => leaveTo(this, 'menu')), { ready });
     new Button(this, at(1), 825, 280, 84, 'Play again', leave(() => startRun(this, this.finished.mapId)), { ready });
     new Button(this, at(2), 825, 280, 84, 'Skip', () => this.save(), { ready });
     this.saveButton = new Button(this, at(3), 825, 280, 84, 'Save', () => this.save(this.nick), {
-      fill: COLOR.own, hover: COLOR.ownHover, ready: () => ready() && this.canSave(),
+      ...(won ? {} : main), ready: () => ready() && this.canSave(),
     });
+    if (won) new Button(this, at(4), 825, 280, 84, 'Next level', () => this.goOn(), { ...main, ready });
     // Typing on a keyboard works too, but is never needed.
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.onKey(event));
     this.showNick();
@@ -139,8 +143,14 @@ export class ResultsScene extends Phaser.Scene {
 
   private save(nick?: string): void {
     const saved = this.finished.save(nick);
-    if (saved) this.openBoard({ mapId: saved.mapId, ownId: saved.id });
+    if (saved) this.openBoard({ mapId: saved.mapId, ownId: saved.id, wonLevel: isLevelWon(this, this.finished) });
     else this.message.setText('Reset the tuning values first');
+  }
+
+  /** A nick that has been typed is not lost. */
+  private goOn(): void {
+    this.finished.save(this.canSave() ? this.nick : undefined);
+    nextLevel(this, this.finished.mapId);
   }
 
   private openBoard(data: BoardData): void {

@@ -65,7 +65,7 @@ describe('best numbers of a run', () => {
   const SLEEPER = { x: 1100, y: 750 };
   const LURE = go(1060, 600);
   const site = { x: 750, y: 623, r: 30 };
-  const map = makeMap({ spawn, site, guards: [guardAt(WATCHER.x, WATCHER.y, 1), guardAt(SLEEPER.x, SLEEPER.y, 1)] });
+  const map = makeMap({ spawn, sites: [site], guards: [guardAt(WATCHER.x, WATCHER.y, 1), guardAt(SLEEPER.x, SLEEPER.y, 1)] });
   /** Late in the round: shoot SLEEPER, then capture for a while, but not to the end. */
   const lateWork = (tick: number): Input => {
     if (tick >= 400 && tick < 430) return fire(SLEEPER.x, SLEEPER.y);

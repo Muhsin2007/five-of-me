@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { isTuned } from '../config';
 import type { Run } from '../board/types';
+import { levelAfter } from '../progress/progress';
 import type { FinishedRun } from './FinishedRun';
 import type { PlayScene } from './PlayScene';
 
@@ -9,6 +10,9 @@ import type { PlayScene } from './PlayScene';
  * at most one other screen is open on top of it. To add a screen, write a scene,
  * list it in main.ts, and give the menu one more entry (see MenuScene).
  */
+
+/** Challenge: the levels in order. Free Play: any level at any time. The rules are the same. */
+export type Mode = 'challenge' | 'free';
 
 export interface FinishedData {
   readonly finished: FinishedRun;
@@ -25,6 +29,8 @@ export interface BoardData {
   readonly mapId: string;
   /** The run that was just saved, or null when the board was opened from the menu. */
   readonly ownId: string | null;
+  /** The run is a win in the Challenge, so the next level comes after it. */
+  readonly wonLevel?: boolean | undefined;
   /** Leave it out to let the board choose. */
   readonly tab?: Tab | undefined;
 }
@@ -63,20 +69,45 @@ export function open(from: Phaser.Scene, { key, data }: Destination): void {
   from.scene.start(key, data ?? {});
 }
 
-/** Closes the open screen and starts a run on the selected map, or on another one. */
+/** Closes the open screen and starts a run on the selected level, or on another one. */
 export function startRun(from: Phaser.Scene, mapId?: string): void {
-  from.scene.stop();
-  playScene(from).startRun(mapId);
+  begin(from, mapId, false);
 }
 
 /** The same with the champion's outlines. */
 export function beatChampion(from: Phaser.Scene, mapId?: string): void {
-  from.scene.stop();
-  playScene(from).startRun(mapId, true);
+  begin(from, mapId, true);
+}
+
+/** Whether the next level is open and comes next. */
+export function isLevelWon(from: Phaser.Scene, { record }: FinishedRun): boolean {
+  return playScene(from).mode === 'challenge' && record?.won === true && !isTuned();
+}
+
+/** On to the level after this one, or to the ending. */
+export function nextLevel(from: Phaser.Scene, mapId: string): void {
+  const next = levelAfter(mapId);
+  if (!next) return leaveTo(from, 'ending');
+  playScene(from).select(next.id, 'challenge');
+  startRun(from);
+}
+
+export function openFreePlay(from: Phaser.Scene): void {
+  const play = playScene(from);
+  play.select(play.freeLevel, 'free');
+  open(from, { key: 'levels' });
 }
 
 /** Leaves the run, if there is one, without saving it. */
-export function leaveTo(from: Phaser.Scene, key: 'menu' | 'maps'): void {
+export function leaveTo(from: Phaser.Scene, key: 'menu' | 'levels' | 'ending'): void {
   playScene(from).abandon();
   open(from, { key });
+}
+
+function begin(from: Phaser.Scene, mapId: string | undefined, champion: boolean): void {
+  const play = playScene(from);
+  from.scene.stop();
+  // Another level than the selected one can only come from the leaderboard, where nothing is locked.
+  if (mapId !== undefined && mapId !== play.run.map.id) play.select(mapId, 'free');
+  play.startRun(champion);
 }

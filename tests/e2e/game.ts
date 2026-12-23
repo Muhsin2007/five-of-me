@@ -74,7 +74,36 @@ export async function moveTo(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.move(at.x, at.y);
 }
 
-/** One click on Play in the menu. */
+/** From the main menu to a level in Free Play, where nothing is locked. Does not start it. */
+export async function pickLevel(page: Page, id: string): Promise<void> {
+  await clickButton(page, 'Free Play');
+  await waitForScenes(page, ['play', 'levels']);
+  // A click on the selected level would start it.
+  if (await levelId(page) !== id) await clickButton(page, `level ${id}`);
+  await expect.poll(() => levelId(page)).toBe(id);
+}
+
+export function levelId(page: Page): Promise<string> {
+  return page.evaluate(() => window.__fiveOfMe!.run.map.id);
+}
+
+/** Wins the selected level with a recording of the bot. Ends on the results screen. */
+export async function winLevel(page: Page): Promise<void> {
+  await autopilotWins(page);
+  await page.evaluate(() => { window.__fiveOfMe!.speed = 8; });
+  await startByClick(page);
+  await waitForScenes(page, ['play', 'replay']);
+  const at = await toPage(page, { x: 500, y: 300 });
+  await page.mouse.click(at.x, at.y);
+  await waitForScenes(page, ['play', 'results']);
+  // The next run belongs to the mouse again.
+  await page.evaluate(() => {
+    window.__fiveOfMe!.autopilot = null;
+    window.__fiveOfMe!.speed = 1;
+  });
+}
+
+/** One click on Play in the menu or on the level screen. An enemy may be introduced first. */
 export async function startByClick(page: Page): Promise<void> {
   await stayAwake(page);
   await clickButton(page, 'Play');
@@ -109,10 +138,16 @@ export function texts(page: Page): Promise<string[]> {
  * Places in the sight of a guard, where all five members die quickly. Guards
  * walk, so a place must work for every delay at the start, not just for one.
  */
-const DANGER: Record<string, { x: number; y: number }> = {
+export const DANGER: Record<string, { x: number; y: number }> = {
+  'first-steps': { x: 700, y: 650 },
   'three-lanes': { x: 700, y: 550 },
   crossfire: { x: 450, y: 300 },
+  'shield-wall': { x: 600, y: 450 },
   timing: { x: 700, y: 650 },
+  'long-shot': { x: 400, y: 250 },
+  alarm: { x: 1200, y: 700 },
+  'full-house': { x: 1000, y: 600 },
+  'two-places': { x: 550, y: 600 },
 };
 
 /**

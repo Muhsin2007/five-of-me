@@ -22,13 +22,13 @@ export class LossScene extends Phaser.Scene {
     const { isOpen: ready } = new ClickLock(this);
     const { mapId } = finished;
     const record = finished.record!;
-    const guards = getMap(mapId).guards.length;
+    const { guards: { length: guards }, sites } = getMap(mapId);
     const captured = Math.floor((100 * record.captureTicks) / SIM.captureTicks);
 
     this.add.rectangle(middle, height / 2, width, height, COLOR.shade, 0.8);
     label(this, middle, 190, 84, 'NOT THIS TIME');
     label(this, middle, 310, 46, `Your best round: ${record.kills} of ${guards} guards, ${captured}% captured`).setName('best');
-    label(this, middle, 420, 38, hintFor(record, guards), '#ffe14a').setName('hint');
+    label(this, middle, 420, 38, hintFor(record, guards, sites.length), '#ffe14a').setName('hint');
 
     const button = (x: number, y: number, text: string, onClick: () => void, main = false): void => {
       new Button(this, middle + x, y, 360, 84, text, onClick,

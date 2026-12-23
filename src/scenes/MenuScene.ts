@@ -4,6 +4,9 @@ import { runsToShow } from '../board/ranking';
 import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
 import { FLOW, isTuned } from '../config';
+import { levelNumber } from '../maps';
+import { progress } from '../progress';
+import { currentLevel } from '../progress/progress';
 import { Button } from '../render/Button';
 import { fitText } from '../render/fit';
 import { label } from '../render/label';
@@ -12,7 +15,7 @@ import { Playback } from '../render/Playback';
 import { TitleArt } from '../render/TitleArt';
 import { audio } from '../audio';
 import { applyWaitingUpdate } from '../pwa';
-import { open, playScene, startRun, type BoardData, type SettingsData } from './navigation';
+import { open, openFreePlay, playScene, startRun, type BoardData, type SettingsData } from './navigation';
 
 /** Break between two showings of the run in the small window. */
 const REPEAT_MS = 1500;
@@ -33,7 +36,7 @@ interface Entry {
   readonly onClick: () => void;
 }
 
-/** The main menu. A small window plays the best run of the day on the selected map. */
+/** The main menu. A small window plays the best run of the day on the player's current level. */
 export class MenuScene extends Phaser.Scene {
   private playback: Playback | null = null;
   /** Shows only the playback, and the main camera shows everything else. */
@@ -56,16 +59,16 @@ export class MenuScene extends Phaser.Scene {
     this.lastTime = null;
     this.heldSince = null;
     const play = playScene(this);
+    play.select(currentLevel(progress.current).id, 'challenge');
     this.input.setDefaultCursor('default');
     audio.setMusic(0);
 
     new TitleArt(this, DEPTH);
     label(this, COLUMN, 318, 34, 'You are the whole team.', '#c4cbdb').setDepth(DEPTH + 1);
 
-    // A new screen, for example the levels of M5, is one more entry.
     const entries: Entry[] = [
       { text: 'Play', onClick: () => startRun(this) },
-      { text: 'Maps', onClick: () => open(this, { key: 'maps' }) },
+      { text: 'Free Play', onClick: () => openFreePlay(this) },
       { text: 'Leaderboard', onClick: () => open(this, { key: 'board', data: this.boardData() }) },
       { text: 'Settings', onClick: () => open(this, { key: 'settings', data: { back: 'menu' } satisfies SettingsData }) },
     ];
@@ -77,7 +80,7 @@ export class MenuScene extends Phaser.Scene {
     // Beside the window, from its lower edge upwards.
     const beside = WINDOW.x - 20;
     const bottom = WINDOW.y + WINDOW.height - 16;
-    label(this, beside, bottom, 26, `Map: ${play.run.map.name}`, '#c4cbdb', 1).setDepth(DEPTH + 1).setName('map');
+    label(this, beside, bottom, 26, `Level ${levelNumber(play.run.map.id)}: ${play.run.map.name}`, '#c4cbdb', 1).setDepth(DEPTH + 1).setName('level');
     this.caption = label(this, beside, bottom - 38, 26, '', '#c4cbdb', 1).setDepth(DEPTH + 1).setName('caption');
     this.demo = label(this, beside, bottom - 76, 26, 'DEMO', '#ffe14a', 1).setDepth(DEPTH + 1).setVisible(false);
     this.connectCorner();

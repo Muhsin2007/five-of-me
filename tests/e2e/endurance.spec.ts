@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { autopilotWins, clickButton, open, phase, scenes, startByClick, texts, tick, toPage, waitForScenes, watchErrors } from './game';
+import { DANGER, autopilotWins, clickButton, open, phase, pickLevel, scenes, startByClick, texts, tick, toPage, waitForScenes, watchErrors } from './game';
 
 const RUNS = 50;
+const LEVELS = Object.keys(DANGER);
 
-test(`${RUNS} runs in a row leave no errors, no leftovers and no growing memory`, async ({ page, browserName }) => {
+test(`${RUNS} runs in a row on nine levels leave no errors, no leftovers and no growing memory`, async ({ page, browserName }) => {
   test.setTimeout(300_000);
   const errors = watchErrors(page);
   await open(page);
@@ -28,8 +29,10 @@ test(`${RUNS} runs in a row leave no errors, no leftovers and no growing memory`
   let start: { objects: number; memory: number | null } | null = null;
   for (let i = 0; i < RUNS; i++) {
     const kind = i % 5 === 3 ? 'abandoned' : i % 10 === 5 ? 'won' : 'lost';
+    const level = LEVELS[i % LEVELS.length]!;
+    await pickLevel(page, level);
     if (kind === 'won') await autopilotWins(page);
-    else await page.evaluate(() => { window.__fiveOfMe!.autopilot = () => ({ x: 700, y: 550, fire: false }); });
+    else await page.evaluate((to) => { window.__fiveOfMe!.autopilot = () => ({ ...to, fire: false }); }, DANGER[level]!);
     await startByClick(page);
     expect(await page.evaluate(() => window.__fiveOfMe!.run.round), `run ${i}`).toBeLessThanOrEqual(5);
 

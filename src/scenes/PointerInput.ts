@@ -13,6 +13,8 @@ export class PointerInput {
   /** True while the current press must not shoot. Releasing or pressing again ends it. */
   private muted = false;
   private touch = false;
+  /** When the last press before this run was made. */
+  private oldPress = 0;
 
   constructor(
     private readonly plugin: Phaser.Input.InputPlugin,
@@ -33,8 +35,10 @@ export class PointerInput {
 
   /** Start of a run: forget the pointer, and ignore the click that started it. */
   begin(): void {
+    const { mousePointer, pointer1, pointer2 } = this.plugin;
     this.steering = false;
     this.muted = true;
+    this.oldPress = Math.max(mousePointer.downTime, pointer1.downTime, pointer2.downTime);
   }
 
   /** Ignore the current press, for example when the window lost focus during it. */
@@ -72,7 +76,9 @@ export class PointerInput {
 
   private onDown(pointer: Phaser.Input.Pointer): void {
     this.touch = pointer.wasTouch;
-    // A new press may shoot. The click that starts a run is muted right after this, by begin().
+    // The press that started the run on a screen above can arrive here after begin().
+    if (pointer.downTime <= this.oldPress) return;
+    // A new press may shoot.
     // A press on the pause button never shoots, not even when it is dragged off the button.
     if (this.touch ? pointer === this.plugin.pointer2 : pointer.button === 0) this.muted = overPause(pointer);
     // A finger that lands is a destination, just like a moved cursor.

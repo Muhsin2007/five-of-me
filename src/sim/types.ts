@@ -73,9 +73,9 @@ export interface SimState {
   tick: number;
   members: Member[];
   guards: Guard[];
-  /** Ticks of capture progress, up to SIM.captureTicks. */
+  /** Ticks of capture progress, up to SIM.captureTicks. All sites share it. */
   capture: number;
-  /** True if a living member stood on the site during the last tick. */
+  /** True if every site held a living member during the last tick. */
   capturing: boolean;
   kills: number;
   outcome: Outcome;

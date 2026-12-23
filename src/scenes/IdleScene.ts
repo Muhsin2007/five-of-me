@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import { IdleTimer } from '../booth/idle';
+import { isBoothMode } from '../booth/boothMode';
 import { loadDefaultMap } from '../booth/defaultMap';
 import { IDLE } from '../config';
+import { progress } from '../progress';
+import { NO_PROGRESS } from '../progress/progress';
 import { label } from '../render/label';
 import { COLOR } from '../render/palette';
 import { open, playScene } from './navigation';
@@ -108,12 +111,14 @@ export class IdleScene extends Phaser.Scene {
 
   private goHome(key: string, screen: Phaser.Scene | null): void {
     const play = playScene(this);
-    const map = loadDefaultMap();
-    if (key === 'menu' && play.run.map.id === map) {
+    const startOver = isBoothMode() && progress.current !== NO_PROGRESS;
+    if (startOver) progress.reset();
+    play.freeLevel = loadDefaultMap();
+    if (key === 'menu' && !startOver) {
       this.timer.input();
       return;
     }
-    play.select(map);
+    play.abandon();
     if (screen) open(screen, { key: 'menu' });
     else this.scene.launch('menu');
   }

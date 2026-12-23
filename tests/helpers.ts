@@ -5,6 +5,7 @@ import { length, lineOfSight } from '../src/sim/geometry';
 import { createRun, liveIndex, nextRound, stepRun, type RunState } from '../src/sim/run';
 import { step } from '../src/sim/sim';
 import type { Input, SimEvent, SimState } from '../src/sim/types';
+import { ROUTES } from '../scripts/routes';
 
 // This file also runs in the browser (tests/e2e/harness.ts): no Node or Vitest imports.
 
@@ -16,7 +17,7 @@ export function makeMap(parts: Partial<MapData> = {}): MapData {
     width: 1600,
     height: 900,
     spawn: { x: 100, y: 450 },
-    site: { x: 1500, y: 100, r: 50 },
+    sites: [{ x: 1500, y: 100, r: 50 }],
     walls: [],
     guards: [],
     ...parts,
@@ -30,7 +31,7 @@ export function guardAt(x: number, y: number, faceX = -1, faceY = 0, kind?: Guar
 /** Every kind of guard close together, so that shields, long lines and alarms meet each other. */
 export const ALL_KINDS: MapData = makeMap({
   id: 'all-kinds',
-  site: { x: 560, y: 250, r: 90 },
+  sites: [{ x: 560, y: 250, r: 90 }],
   walls: [{ x: 420, y: 250, w: 40, h: 170 }, { x: 420, y: 520, w: 40, h: 170 }, { x: 860, y: 560, w: 200, h: 40 }],
   guards: [
     guardAt(620, 470, -1, 0, 'scout'),
@@ -108,6 +109,9 @@ export class Lcg {
   }
 }
 
+/** With two sites the rounds take turns, so that both of them are held in the end. */
+const siteOf = (map: MapData, round: number) => map.sites[round % map.sites.length]!;
+
 /**
  * The inputs of one round: walk to somewhere useful, stop and hold fire at a
  * guard post, repeat. All rounds of a run open by attacking the same guard, so
@@ -116,6 +120,7 @@ export class Lcg {
  */
 export function roundScript(map: MapData, seed: number, round: number): Input[] {
   const rng = new Lcg(Math.imul(seed, 7919) + round);
+  const site = siteOf(map, round);
   const inputs: Input[] = [];
 
   const push = (ticks: number, x: number, y: number, shooting: boolean): void => {
@@ -137,11 +142,11 @@ export function roundScript(map: MapData, seed: number, round: number): Input[] 
   }
   while (inputs.length < SIM.roundTicks) {
     const plan = rng.int(10);
-    const post = map.guards.length > 0 ? map.guards[rng.int(map.guards.length)]! : map.site;
+    const post = map.guards.length > 0 ? map.guards[rng.int(map.guards.length)]! : site;
     if (plan < 5) {
       attack(post, rng.between(20, 110), rng.between(14, 60));
     } else if (plan < 7) {
-      push(rng.between(40, 160), map.site.x + rng.between(-60, 60), map.site.y + rng.between(-60, 60), false);
+      push(rng.between(40, 160), site.x + rng.between(-60, 60), site.y + rng.between(-60, 60), false);
     } else {
       push(rng.between(20, 90), rng.int(map.width + 1), rng.int(map.height + 1), false);
     }
@@ -155,7 +160,8 @@ const REACTION_TICKS = 6;
 /**
  * Plays a whole seeded run, one tick per call of advance(). Odd seeds follow
  * their script blindly. Even seeds are alert: they interrupt the script to shoot
- * at a guard in the open, and head for the site in between, so they get further.
+ * at a guard in the open, and follow a route to a site in between, so they get
+ * further.
  */
 export class ScriptedRun {
   readonly run: RunState;
@@ -164,6 +170,8 @@ export class ScriptedRun {
   readonly seen = { deaths: 0, kills: 0, holds: 0 };
   private script: Input[];
   private inTheOpen = 0;
+  /** The next place on the route of this round. */
+  private stop = 0;
 
   constructor(
     map: MapData,
@@ -180,6 +188,7 @@ export class ScriptedRun {
     if (run.finished) return false;
     if (run.sim.outcome !== 'running') {
       nextRound(run);
+      this.stop = 0;
       this.script = roundScript(run.map, this.seed, run.round);
     }
     const tick = run.sim.tick;
@@ -203,8 +212,14 @@ export class ScriptedRun {
     this.inTheOpen = guard ? this.inTheOpen + 1 : 0;
     if (guard && this.inTheOpen > REACTION_TICKS) return fire(Math.round(guard.x), Math.round(guard.y));
     // The scripted cursor pulls the walk off the straight line, around walls.
-    const pull = sim.tick % 180 < 70 ? scripted : map.site;
-    return go(pull.x, pull.y);
+    if (sim.tick % 180 < 70) return go(scripted.x, scripted.y);
+    const site = siteOf(map, this.run.round);
+    const routes = (ROUTES[map.id] ?? []).filter((r) => map.sites[r.site ?? 0] === site);
+    const stops = routes[(this.seed / 2 + this.run.round) % Math.max(1, routes.length)]?.stops ?? [];
+    const next = stops[this.stop];
+    if (!next) return go(site.x, site.y);
+    if (length(next[0] - me.x, next[1] - me.y) < 40) this.stop += 1;
+    return go(next[0], next[1]);
   }
 
   finish(): this {

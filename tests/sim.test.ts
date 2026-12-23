@@ -212,7 +212,7 @@ describe('capture and outcome', () => {
   const half = Math.floor(SIM.captureTicks / 2);
 
   function room(positions: Point[]): Stepper {
-    const state = createState(makeMap({ site }), positions.length);
+    const state = createState(makeMap({ sites: [site] }), positions.length);
     positions.forEach(([x, y], i) => place(state, i, x, y));
     return new Stepper(state);
   }
@@ -253,13 +253,58 @@ describe('capture and outcome', () => {
 
   it('is won after the death of the live player', () => {
     // The guard looks at the live player while the clone captures behind its back.
-    const map = makeMap({ site, guards: [guardAt(900, 450)] });
+    const map = makeMap({ sites: [site], guards: [guardAt(900, 450)] });
     const s = new Stepper(createState(map, 2));
     place(s.state, 0, ...ON);
     place(s.state, 1, 900 - VISION / 2, 450);
     s.run(SIM.captureTicks);
     expect(s.events('memberDied')).toMatchObject([{ member: 1 }]);
     expect(s.state.outcome).toBe('won');
+  });
+
+  describe('with two sites', () => {
+    const other = { x: 1000, y: 800, r: 80 };
+    const THERE: Point = [other.x, other.y];
+
+    function rooms(positions: Point[]): Stepper {
+      const state = createState(makeMap({ sites: [site, other] }), positions.length);
+      positions.forEach(([x, y], i) => place(state, i, x, y));
+      return new Stepper(state);
+    }
+
+    it('captures only while each of them holds somebody', () => {
+      expect(rooms([ON, THERE]).run(half).state).toMatchObject({ capture: half, capturing: true });
+      expect(rooms([ON, OFF]).run(half).state).toMatchObject({ capture: 0, capturing: false });
+      expect(rooms([OFF, THERE]).run(half).state).toMatchObject({ capture: 0, capturing: false });
+      expect(rooms([ON, ON, ON, ON, ON]).run(half).state).toMatchObject({ capture: 0, capturing: false });
+    });
+
+    it('shares the progress, does not lose it and wins as fast as with one site', () => {
+      const s = rooms([ON, THERE, OFF]).run(half);
+      place(s.state, 1, ...OFF);
+      s.run(100);
+      expect(s.state).toMatchObject({ capture: half, capturing: false });
+      place(s.state, 0, ...THERE);
+      place(s.state, 2, ...ON);
+      s.run(SIM.captureTicks - half - 1);
+      expect(s.state.outcome).toBe('running');
+      expect(s.run(1).state).toMatchObject({ capture: SIM.captureTicks, outcome: 'won' });
+    });
+
+    it('stops when the member in one of them dies', () => {
+      const s = rooms([ON, THERE]).run(half);
+      s.state.members[1]!.alive = false;
+      expect(s.run(100).state).toMatchObject({ capture: half, capturing: false });
+    });
+
+    it('is never won by one member alone, wherever it goes', () => {
+      const s = rooms([ON]);
+      for (let tick = 0; tick < SIM.roundTicks; tick++) {
+        place(s.state, 0, ...(tick % 2 === 0 ? ON : THERE));
+        s.run(1);
+      }
+      expect(s.state).toMatchObject({ capture: 0, outcome: 'lost' });
+    });
   });
 
   it('is won when the capture ends on the last tick', () => {

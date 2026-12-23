@@ -64,6 +64,8 @@ export const FLOW = {
   transitionMs: 1100,
   /** The 3-2-1 after a pause, in ms for all three numbers. */
   resumeMs: 1500,
+  /** How long a new enemy is introduced. The game design allows at most 2500. */
+  meetMs: 2400,
   /** A frame longer than this counts as a stall: missed time is dropped. */
   maxFrameMs: 100,
 } as const;
@@ -71,9 +73,9 @@ export const FLOW = {
 /** After how many ms without any input a screen returns to the main menu, for the next visitor. */
 export const IDLE = {
   playMs: 15_000,
-  /** The screens after a run, the leaderboard, the maps, the settings and the pause menu. */
+  /** The screens after a run, the leaderboard, the levels, the settings and the pause menu. */
   screenMs: 10_000,
-  /** The admin screen. In the main menu, the default map is selected again after this. */
+  /** The admin screen. In the main menu, everything is made ready for a new visitor after this. */
   staffMs: 60_000,
 } as const;
 

@@ -51,6 +51,11 @@ function point([x, y]: number[]): Point {
   return { x: x!, y: y! };
 }
 
+/** The face of an enemy, for its introduction. */
+export function guardPortrait(kind: GuardKind): string {
+  return keyOf(manifest.portraits.enemies[kind]);
+}
+
 /** Where the barrel of a unit ends. */
 export function muzzleAt(muzzle: Point, x: number, y: number, dirX: number, dirY: number): Point {
   return { x: x + muzzle.x * dirX - muzzle.y * dirY, y: y + muzzle.x * dirY + muzzle.y * dirX };

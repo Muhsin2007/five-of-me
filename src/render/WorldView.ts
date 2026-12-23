@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
 import { SIM } from '../config';
-import type { GuardKind, MapData } from '../maps/types';
+import type { GuardKind, MapData, Site } from '../maps/types';
 import { settings } from '../settings';
 import { rayWalls } from '../sim/geometry';
 import { coneCos, kindAt, kindOf, visionRange } from '../sim/kinds';
+import { isHeld } from '../sim/sim';
 import type { SimEvent, SimState } from '../sim/types';
 import { GUARD_ART, UNIT_SCALE, memberKey, shadowOf } from './art';
 import { createBackdrop } from './backdrop';
@@ -82,7 +83,7 @@ export class WorldView implements World {
     this.ground.clear();
     this.marks.clear();
 
-    this.drawSite(sim);
+    this.drawSites(sim);
     sim.guards.forEach((g, i) => {
       if (g.alive) this.drawCone(poses.guards[i]!, kindAt(this.map, i), g.mode === 'locked');
       else this.drawWreck(poses.guards[i]!);
@@ -152,15 +153,20 @@ export class WorldView implements World {
     g.fillPath();
   }
 
-  private drawSite(sim: SimState): void {
-    const { x, y, r } = this.map.site;
-    if (sim.capturing) this.ground.fillStyle(COLOR.white, 0.14).fillCircle(x, y, r);
+  /** A circle lights up while somebody stands in it, so that with two of them one can see which is missing. */
+  private drawSites(sim: SimState): void {
+    for (const site of this.map.sites) {
+      if (isHeld(sim, site)) this.ground.fillStyle(COLOR.white, 0.14).fillCircle(site.x, site.y, site.r);
+    }
   }
 
-  /** Above the units, because it decides the round. */
+  /** Above the units, because it decides the round. Two circles share one progress, and both show it. */
   private drawCapture(sim: SimState): void {
+    for (const site of this.map.sites) this.drawProgress(sim, site);
+  }
+
+  private drawProgress(sim: SimState, { x, y, r }: Site): void {
     const g = this.marks;
-    const { x, y, r } = this.map.site;
     const progress = Math.min(1, sim.capture / SIM.captureTicks);
     g.lineStyle(4, COLOR.white, 0.4).strokeCircle(x, y, r);
     if (progress <= 0) return;
@@ -260,8 +266,10 @@ export class WorldView implements World {
 /** In map units. Shapes are larger than in the game, so that they can still be recognised. */
 export function drawMapPreview(g: Phaser.GameObjects.Graphics, map: MapData): void {
   g.fillStyle(COLOR.floor, 1).fillRect(0, 0, map.width, map.height);
-  g.fillStyle(COLOR.white, 0.25).fillCircle(map.site.x, map.site.y, map.site.r);
-  g.lineStyle(12, COLOR.white, 0.9).strokeCircle(map.site.x, map.site.y, map.site.r);
+  for (const { x, y, r } of map.sites) {
+    g.fillStyle(COLOR.white, 0.25).fillCircle(x, y, r);
+    g.lineStyle(12, COLOR.white, 0.9).strokeCircle(x, y, r);
+  }
   g.fillStyle(COLOR.wall, 1);
   for (const w of map.walls) g.fillRect(w.x, w.y, w.w, w.h);
   g.fillStyle(COLOR.danger, 1);

@@ -6,6 +6,8 @@ import { describeResult } from '../board/text';
 import { FLOW, HUD, isTuned } from '../config';
 import { getMap } from '../maps';
 import type { MapData } from '../maps/types';
+import { progress } from '../progress';
+import { currentLevel, toIntroduce } from '../progress/progress';
 import { Button } from '../render/Button';
 import { Effects } from '../render/Effects';
 import { Hud } from '../render/Hud';
@@ -17,7 +19,8 @@ import { Ghost } from '../replay/Ghost';
 import { isLiveAlive, liveIndex, type RunState } from '../sim/run';
 import type { Input } from '../sim/types';
 import { FinishedRun } from './FinishedRun';
-import { afterRun } from './navigation';
+import type { MeetData } from './MeetScene';
+import { afterRun, type Mode } from './navigation';
 import { PointerInput } from './PointerInput';
 import { RunFlow, type Phase } from './RunFlow';
 
@@ -32,6 +35,7 @@ const MOVED_DISTANCE = 30;
  */
 export class PlayScene extends Phaser.Scene {
   readonly flow: RunFlow;
+  mode: Mode = 'challenge';
   /** Plays instead of the mouse, for browser tests. Production builds do not contain the call. */
   autopilot: ((run: RunState) => Input | null) | null = null;
 
@@ -50,10 +54,10 @@ export class PlayScene extends Phaser.Scene {
   private hud!: Hud;
   private pauseButton!: Button;
 
-  /** `mapId` is the map that is selected at first. */
-  constructor(private readonly board: Board, mapId: string) {
+  /** `freeLevel` is the level that Free Play opens with. */
+  constructor(private readonly board: Board, public freeLevel: string) {
     super('play');
-    this.drawn = getMap(mapId);
+    this.drawn = currentLevel(progress.current);
     this.flow = new RunFlow(this.drawn, {
       read: (run) => (import.meta.env.DEV && this.autopilot?.(run)) || this.pointer.read(run.sim.members[liveIndex(run)]!),
       beforeTick: () => this.beforeTick(),
@@ -109,18 +113,26 @@ export class PlayScene extends Phaser.Scene {
     this.draw(flow.phase === 'paused' || flow.phase === 'resuming' ? 0 : delta);
   }
 
-  /** Makes a map the one that Play starts, and drops the run. */
-  select(mapId: string): void {
+  /** Makes a level the one that Play starts, and drops the run. */
+  select(mapId: string, mode = this.mode): void {
     this.abandon();
+    this.mode = mode;
+    if (mode === 'free') this.freeLevel = mapId;
     this.flow.abandon(getMap(mapId));
   }
 
   /**
-   * Called by the menus and by the keys. Keeps the selected map unless told
-   * otherwise. `champion` shows the best win on the map as outlines.
+   * Starts the selected level, after introducing an enemy that is new there.
+   * `champion` shows the best win on the level as outlines.
    */
-  startRun(mapId = this.run.map.id, champion = false): void {
-    this.begin(getMap(mapId), champion ? this.findChampion(mapId) : null);
+  startRun(champion = false): void {
+    const { map } = this.run;
+    const go = (): void => this.begin(map, champion ? this.findChampion(map.id) : null);
+    const kind = toIntroduce(progress.current, map);
+    if (!kind) return go();
+    this.abandon();
+    progress.introduced(kind);
+    this.scene.launch('meet', { kind, map, go } satisfies MeetData);
   }
 
   /** The same map and the same champion again. */
@@ -222,7 +234,9 @@ export class PlayScene extends Phaser.Scene {
   private finish(): void {
     this.input.setDefaultCursor('default');
     audio.setMusic(0);
-    const { key, data } = afterRun(new FinishedRun(this.run, this.board));
+    const finished = new FinishedRun(this.run, this.board);
+    if (finished.record && !isTuned()) progress.finished(finished.mapId, finished.record, this.mode === 'challenge');
+    const { key, data } = afterRun(finished);
     this.scene.launch(key, data);
   }
 

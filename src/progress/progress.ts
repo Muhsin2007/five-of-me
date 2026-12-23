@@ -1,0 +1,131 @@
+import { SIM } from '../config';
+import { compareRuns } from '../board/ranking';
+import type { Result } from '../board/types';
+import type { GuardKind, MapData } from '../maps/types';
+import { MAPS } from '../maps';
+import { KINDS, kindOf } from '../sim/kinds';
+
+/** How far this device has got in the Challenge, and what it has seen. Leaderboards are kept elsewhere. */
+export interface Progress {
+  /** Levels won in a row from the first one, 0 to 9. The next one is open. */
+  readonly won: number;
+  /** Kinds of enemies that have been introduced. */
+  readonly met: readonly GuardKind[];
+  /** The best result on each level, by the id of its map. */
+  readonly best: Readonly<Record<string, Result>>;
+}
+
+/** The part of localStorage that is needed. */
+export interface ProgressStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export const PROGRESS_KEY = 'five-of-me.progress';
+export const NO_PROGRESS: Progress = { won: 0, met: [], best: {} };
+
+/** The level that Play starts: the first one that is not won, or the last one of all. */
+export function currentLevel({ won }: Progress): MapData {
+  return MAPS[Math.min(won, MAPS.length - 1)]!;
+}
+
+/** Whether a level may be played in the Challenge. Free Play knows no locks. */
+export function isUnlocked({ won }: Progress, mapId: string): boolean {
+  const index = indexOf(mapId);
+  return index >= 0 && index <= won;
+}
+
+/** The level after this one, or null after the last. */
+export function levelAfter(mapId: string): MapData | null {
+  return MAPS[indexOf(mapId) + 1] ?? null;
+}
+
+/** A win in the Challenge opens the next level. A win on a locked level does not count. */
+export function withWin(progress: Progress, mapId: string): Progress {
+  if (!isUnlocked(progress, mapId)) return progress;
+  return { ...progress, won: Math.max(progress.won, indexOf(mapId) + 1) };
+}
+
+/** Keeps the result if it is the best one on its level. */
+export function withResult(progress: Progress, mapId: string, result: Result): Progress {
+  const old = progress.best[mapId];
+  if (old && compareRuns({ ...old, createdAt: 0 }, { ...result, createdAt: 0 }) <= 0) return progress;
+  const { won, members, timeTicks, kills, captureTicks } = result;
+  return { ...progress, best: { ...progress.best, [mapId]: { won, members, timeTicks, kills, captureTicks } } };
+}
+
+export function withMet(progress: Progress, kind: GuardKind): Progress {
+  return progress.met.includes(kind) ? progress : { ...progress, met: [...progress.met, kind] };
+}
+
+/** The kind of enemy to introduce before the first round on this map, or null. Sentries need no words. */
+export function toIntroduce({ met }: Progress, map: MapData): GuardKind | null {
+  return KINDS.find((kind) => kind !== 'sentry' && !met.includes(kind) && firstMapWith(kind) === map) ?? null;
+}
+
+/** Keeps everything that makes sense and replaces the rest. */
+export function repairProgress(value: unknown): Progress {
+  if (!isRecord(value)) return NO_PROGRESS;
+  const { won, met, best, version } = value;
+  return {
+    won: isCount(won, Infinity) ? Math.min(won, MAPS.length) : 0,
+    met: Array.isArray(met) ? KINDS.filter((kind) => met.includes(kind)) : [],
+    // Results of other rules cannot be compared with new ones, just as on the leaderboards.
+    best: version === SIM.version && isRecord(best) ? repairBest(best) : {},
+  };
+}
+
+/** Never throws. Whatever cannot be read counts as not played yet. */
+export function loadProgress(storage: ProgressStorage | null): Progress {
+  try {
+    return repairProgress(JSON.parse(storage?.getItem(PROGRESS_KEY) ?? 'null'));
+  } catch {
+    return NO_PROGRESS;
+  }
+}
+
+/** Never throws. Returns false if the progress could not be kept. */
+export function saveProgress(storage: ProgressStorage | null, progress: Progress): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(PROGRESS_KEY, JSON.stringify({ ...progress, version: SIM.version }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function indexOf(mapId: string): number {
+  return MAPS.findIndex((map) => map.id === mapId);
+}
+
+function firstMapWith(kind: GuardKind): MapData | undefined {
+  return MAPS.find((map) => map.guards.some((guard) => kindOf(guard) === kind));
+}
+
+function repairBest(best: Record<string, unknown>): Record<string, Result> {
+  const repaired: Record<string, Result> = {};
+  for (const map of MAPS) {
+    const result = best[map.id];
+    if (isResult(result, map)) {
+      const { won, members, timeTicks, kills, captureTicks } = result;
+      repaired[map.id] = { won, members, timeTicks, kills, captureTicks };
+    }
+  }
+  return repaired;
+}
+
+function isResult(value: unknown, map: MapData): value is Result {
+  if (!isRecord(value) || typeof value.won !== 'boolean') return false;
+  return isCount(value.members, SIM.maxMembers) && value.members > 0
+    && isCount(value.timeTicks, SIM.roundTicks) && value.timeTicks > 0
+    && isCount(value.kills, map.guards.length) && isCount(value.captureTicks, SIM.captureTicks);
+}
+
+function isCount(value: unknown, most: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= most;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

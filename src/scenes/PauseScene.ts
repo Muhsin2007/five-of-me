@@ -23,7 +23,7 @@ export class PauseScene extends Phaser.Scene {
       { text: 'Resume', onClick: () => play.resumeRun() },
       { text: 'Restart run', onClick: () => { this.scene.stop(); play.restartRun(); } },
       { text: 'Settings', onClick: () => open(this, { key: 'settings', data: { back: 'pause' } satisfies SettingsData }) },
-      { text: 'Maps', onClick: () => leaveTo(this, 'maps') },
+      { text: 'Levels', onClick: () => leaveTo(this, 'levels') },
       { text: 'Main menu', onClick: () => leaveTo(this, 'menu') },
     ];
     entries.forEach(({ text, onClick }, i) => {

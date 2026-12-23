@@ -4,7 +4,7 @@ import { loadDemoRuns, packRun, unpackRun, type PackedRun } from '../src/board/d
 import { isBlockedNick, isValidNick } from '../src/board/nick';
 import { VerificationError, decodeRun, recordRun, resultOf, verifyRun } from '../src/board/record';
 import type { Run } from '../src/board/types';
-import { MAPS } from '../src/maps';
+import { MAPS, getMap } from '../src/maps';
 import { RecordingError, encodeRound } from '../src/replay/encoding';
 import { openLastRound, resimulate } from '../src/replay/resimulate';
 import { createRun, isLiveAlive, nextRound, stepRun } from '../src/sim/run';
@@ -12,7 +12,7 @@ import type { Input } from '../src/sim/types';
 import { ScriptedRun, go, guardAt, makeMap } from './helpers';
 import winningRuns from './winning-runs.json';
 
-const MAP = MAPS[0]!;
+const MAP = getMap('three-lanes');
 const RUNS = Array.from({ length: 20 }, (_, i) => {
   const { run } = new ScriptedRun(MAP, i + 1).finish();
   return recordRun(run, { id: `seed-${i + 1}`, nick: 'ACE', createdAt: 1000 + i, source: 'player' });
@@ -90,7 +90,7 @@ describe('genuine runs', () => {
 
 it('a run that a clone wins after the death of the live player comes back the same', () => {
   const site = { x: 300, y: 450, r: 60 };
-  const map = makeMap({ site, guards: [guardAt(1200, 450)] });
+  const map = makeMap({ sites: [site], guards: [guardAt(1200, 450)] });
   const run = createRun(map);
   const play = (input: (tick: number) => Input): void => {
     while (run.sim.outcome === 'running') stepRun(run, input(run.sim.tick));
@@ -191,15 +191,15 @@ it('rejects a won run whose winning round is swapped with the first', () => {
 describe('demo runs', () => {
   const demos = loadDemoRuns();
 
-  it.each(MAPS.map((map) => map.id))('are five on %s: a win of every team size from 2 to 5, and a loss', (mapId) => {
+  it.each(MAPS.map((map) => map.id))('are three on %s: a win with a small and with a large team, and a loss', (mapId) => {
     const runs = demos.filter((run) => run.mapId === mapId);
-    expect(runs.map((run) => (run.won ? run.members : 'lost')).sort()).toEqual([2, 3, 4, 5, 'lost']);
+    expect(runs.map((run) => (run.won ? run.members : 'lost')).sort()).toEqual([3, 5, 'lost']);
   });
 
-  it('are fifteen, each with its own id and nick', () => {
-    expect(demos).toHaveLength(15);
-    expect(new Set(demos.map((run) => run.id)).size).toBe(15);
-    expect(new Set(demos.map((run) => run.nick)).size).toBe(15);
+  it('are three per level, each with its own id and nick', () => {
+    expect(demos).toHaveLength(27);
+    expect(new Set(demos.map((run) => run.id)).size).toBe(27);
+    expect(new Set(demos.map((run) => run.nick)).size).toBe(27);
   });
 
   it.each(demos.map((run) => [run.nick, run] as const))('%s is labelled, has a fair nick and passes', (nick, run) => {

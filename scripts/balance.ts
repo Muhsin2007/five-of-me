@@ -5,6 +5,7 @@
  *
  * Run: npm run balance
  * Try numbers without editing config.ts: npm run balance -- '{"guardAimTicks":30}'
+ * Only some levels: npm run balance -- '{}' shield-wall alarm
  */
 import { SIM } from '../src/config';
 import { MAPS } from '../src/maps';
@@ -38,4 +39,5 @@ function probe(map: MapData, skill: Skill, runs: number): void {
 
 const override: unknown = JSON.parse(process.argv[2] ?? '{}');
 Object.assign(SIM, override);
-for (const map of MAPS) for (const skill of SKILLS) probe(map, skill, 1500);
+const only = process.argv.slice(3);
+for (const map of MAPS.filter(({ id }) => only.length === 0 || only.includes(id))) for (const skill of SKILLS) probe(map, skill, 1500);

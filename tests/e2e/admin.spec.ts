@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { clickButton, die, moveTo, open, scenes, skipIntro, startByClick, texts, waitForScenes, watchErrors } from './game';
+import { clickButton, die, levelId, moveTo, open, scenes, skipIntro, startByClick, texts, waitForScenes, watchErrors } from './game';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -39,7 +39,7 @@ test('the admin screen needs a long press in the corner', async ({ page }) => {
   expect(await scenes(page)).toEqual(['play', 'menu']);
 });
 
-test('staff can export, delete one run, clear the day and choose the map for visitors', async ({ page }) => {
+test('staff can export, delete one run, clear the day and choose what visitors find', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   await page.evaluate(() => { window.__fiveOfMe!.speed = 4; });
@@ -69,18 +69,27 @@ test('staff can export, delete one run, clear the day and choose the map for vis
   expect(await rows()).not.toContain(first);
 
   await clickButton(page, 'Crossfire');
-  await expect.poll(() => texts(page)).toContain('No runs of players on this map');
-  await clickButton(page, 'default map');
-  await expect.poll(() => texts(page)).toContain('Crossfire is selected for every new visitor');
+  await expect.poll(() => texts(page)).toContain('No runs of players on this level');
+  await clickButton(page, 'default level');
+  await expect.poll(() => texts(page)).toContain('Free Play opens with Crossfire');
+  expect(await texts(page)).toContain('Booth mode: off');
+  await clickButton(page, 'booth mode');
+  await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['Booth mode: on', 'Every new visitor starts at level 1']));
 
   // All of it is still true after a reload.
   await page.reload();
   await skipIntro(page);
-  expect(await texts(page)).toContain('Map: Crossfire');
+  expect(await texts(page)).toContain('Level 1: First Steps');
+  await clickButton(page, 'Free Play');
+  await waitForScenes(page, ['play', 'levels']);
+  expect(await levelId(page)).toBe('crossfire');
+  await clickButton(page, 'Main menu');
+  await waitForScenes(page, ['play', 'menu']);
   await expect.poll(() => played(page)).toBe(2);
   await openAdmin(page);
+  expect(await texts(page)).toContain('Booth mode: on');
   await clickButton(page, 'Clear today');
-  await expect.poll(() => texts(page)).toContain('Delete all runs of today (2), on every map?');
+  await expect.poll(() => texts(page)).toContain('Delete all runs of today (2), on every level?');
   await clickButton(page, 'Delete');
   await expect.poll(() => played(page)).toBe(0);
   await page.reload();
@@ -88,6 +97,6 @@ test('staff can export, delete one run, clear the day and choose the map for vis
   await page.waitForTimeout(500);
   expect(await played(page)).toBe(0);
   // The demo runs are not touched.
-  expect(await page.evaluate(() => window.__fiveOfMe!.board.runs('crossfire').length)).toBe(5);
+  expect(await page.evaluate(() => window.__fiveOfMe!.board.runs('crossfire').length)).toBe(3);
   expect(errors).toEqual([]);
 });

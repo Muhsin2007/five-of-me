@@ -2,7 +2,7 @@ import { HUD, SIM } from '../config';
 import { length, lineOfSight } from '../sim/geometry';
 import { KINDS, kindOf } from '../sim/kinds';
 import { createState, step } from '../sim/sim';
-import type { MapData, Rect } from './types';
+import type { GuardSpec, MapData, Rect, Site } from './types';
 
 interface Point {
   readonly x: number;
@@ -11,30 +11,37 @@ interface Point {
 
 /** Distance between the points that the search for a way to the site tries. */
 const GRID = 10;
+const GUARDS = { min: 3, max: 6 } as const;
 
 /** Everything that is wrong with a map, in words. An empty list means that the map is fine. */
 export function validateMap(map: MapData): string[] {
+  const sites = checkSites(map);
+  // Nothing else can be said about a map without a site.
+  if (map.sites.length === 0) return sites;
   return [
+    ...sites,
     ...checkPlaces(map),
     ...checkGuards(map),
     ...checkPatrols(map),
     ...checkSpawnIsHidden(map),
-    ...checkSiteIsReachable(map),
+    ...map.sites.flatMap((site, i) => checkSiteIsReachable(map, site, nameOfSite(map, i))),
     ...checkScreen(map),
   ];
 }
 
 function checkPlaces(map: MapData): string[] {
-  const { spawn, site } = map;
   const problems: string[] = [];
-  if (!isInside(map, site, site.r)) problems.push('The site circle is not completely inside the map');
 
   const check = (what: string, at: Point, radius: number): void => {
     if (!isInside(map, at, radius)) problems.push(`${what} is not inside the map`);
     if (map.walls.some((wall) => distanceToRect(at, wall) < radius)) problems.push(`${what} overlaps a wall`);
   };
-  check('The spawn', spawn, SIM.memberRadius);
-  check('The site centre', site, SIM.memberRadius);
+  check('The spawn', map.spawn, SIM.memberRadius);
+  map.sites.forEach((site, i) => {
+    const name = nameOfSite(map, i);
+    if (!isInside(map, site, site.r)) problems.push(`The circle of ${name} is not completely inside the map`);
+    check(`The centre of ${name}`, site, SIM.memberRadius);
+  });
   map.guards.forEach((guard, i) => {
     check(`Guard ${i + 1}`, guard, SIM.guardRadius);
     guard.patrol?.forEach((stop, k) => check(`Patrol stop ${k + 1} of guard ${i + 1}`, stop, SIM.guardRadius));
@@ -44,7 +51,10 @@ function checkPlaces(map: MapData): string[] {
 
 function checkGuards(map: MapData): string[] {
   const problems: string[] = [];
-  if (map.guards.length !== 5) problems.push(`There are ${map.guards.length} guards instead of 5`);
+  const { min, max } = GUARDS;
+  if (map.guards.length < min || map.guards.length > max) {
+    problems.push(`The number of guards is ${map.guards.length}, not ${min} to ${max}`);
+  }
   map.guards.forEach((guard, i) => {
     if (!KINDS.includes(kindOf(guard))) problems.push(`Guard ${i + 1} is of the unknown kind ${guard.kind}`);
     if (isZero(guard)) problems.push(`Guard ${i + 1} has no facing direction`);
@@ -58,12 +68,16 @@ function checkGuards(map: MapData): string[] {
 /** A guard walks from its post to the first stop, and then round and round. */
 function checkPatrols(map: MapData): string[] {
   return map.guards.flatMap((guard, i) => {
-    const stops = guard.patrol ?? [];
-    const legs = stops.map((stop, k): [Point, Point] => [stop, stops[(k + 1) % stops.length]!]);
-    if (stops[0]) legs.unshift([guard, stops[0]]);
-    const blocked = legs.some(([a, b]) => map.walls.some((wall) => distanceToPath(a, b, wall) < SIM.guardRadius));
+    const blocked = guard.patrol && walks(guard).some(([a, b]) => map.walls.some((wall) => distanceToPath(a, b, wall) < SIM.guardRadius));
     return blocked ? [`The patrol of guard ${i + 1} crosses a wall`] : [];
   });
+}
+
+/** Every straight line that a guard walks. A guard without a patrol stands on its post. */
+function walks(guard: GuardSpec): [Point, Point][] {
+  const stops = guard.patrol ?? [];
+  const legs = stops.map((stop, k): [Point, Point] => [stop, stops[(k + 1) % stops.length]!]);
+  return [[guard, stops[0] ?? guard], ...legs];
 }
 
 /** Asks the simulation itself: after one tick no guard may be aiming at a member on the spawn. */
@@ -73,11 +87,21 @@ function checkSpawnIsHidden(map: MapData): string[] {
     guard.mode === 'locked' ? [`Guard ${i + 1} sees the spawn at the start of a round`] : []);
 }
 
+/** With two sites nobody may reach both of them from one place. */
+function checkSites({ sites }: MapData): string[] {
+  const [a, b] = sites;
+  if (sites.length < 1 || sites.length > 2) return [`The number of sites is ${sites.length}, not 1 or 2`];
+  return a && b && distance(a, b) <= a.r + b.r ? ['The two sites overlap'] : [];
+}
+
+function nameOfSite({ sites }: MapData, index: number): string {
+  return sites.length > 1 ? `site ${index + 1}` : 'the site';
+}
+
 /** Searches from the spawn over a grid of points where a member fits. */
-function checkSiteIsReachable(map: MapData): string[] {
-  const { spawn, site } = map;
+function checkSiteIsReachable(map: MapData, site: Site, name: string): string[] {
   const seen = new Set<string>();
-  const queue: Point[] = [spawn];
+  const queue: Point[] = [map.spawn];
   for (let at = queue.pop(); at; at = queue.pop()) {
     const key = `${at.x},${at.y}`;
     if (seen.has(key)) continue;
@@ -91,12 +115,16 @@ function checkSiteIsReachable(map: MapData): string[] {
       { x: at.x, y: at.y + GRID }, { x: at.x, y: at.y - GRID },
     );
   }
-  return ['A member cannot walk from the spawn to the site'];
+  return [`A member cannot walk from the spawn to ${name}`];
 }
 
 function checkScreen(map: MapData): string[] {
-  return Object.entries(HUD).flatMap(([name, area]) =>
-    map.walls.some((wall) => overlaps(wall, area)) ? [`A wall is hidden under the ${name}`] : []);
+  return Object.entries(HUD).flatMap(([name, area]) => [
+    ...(map.walls.some((wall) => overlaps(wall, area)) ? [`A wall is hidden under the ${name}`] : []),
+    ...map.guards.flatMap((guard, i) =>
+      walks(guard).some(([a, b]) => distanceToPath(a, b, area) < SIM.guardRadius)
+        ? [`Guard ${i + 1} is hidden under the ${name}`] : []),
+  ]);
 }
 
 function isZero(guard: { readonly faceX: number; readonly faceY: number }): boolean {

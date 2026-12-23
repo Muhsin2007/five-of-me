@@ -107,7 +107,7 @@ test('changed values stop a replay and saving, with a reason', async ({ page }) 
   };
   await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
-  await clickButton(page, 'row ROCKETBOT');
+  await clickButton(page, 'row COMETBOT');
   await expect.poll(() => page.evaluate(() => (window.__fiveOfMe!.replay?.sim.tick ?? 0) > 5)).toBe(true);
   await change();
   await expect.poll(() => texts(page)).toContain('Replays need the default values');

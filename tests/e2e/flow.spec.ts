@@ -15,13 +15,13 @@ test('from the title to the leaderboard and back, with the mouse only and no req
     if (/^https?:/.test(request.url()) && !request.url().startsWith(baseURL!)) elsewhere.push(request.url());
   });
   await open(page);
-  expect(await texts(page)).toEqual(expect.arrayContaining(['You are the whole team.', 'Play', 'Maps', 'Leaderboard', 'Settings', 'DEMO']));
+  expect(await texts(page)).toEqual(expect.arrayContaining(['You are the whole team.', 'Play', 'Free Play', 'Leaderboard', 'Settings', 'DEMO']));
 
   // One click plays.
   await startByClick(page);
   await die(page);
   const loss = await texts(page);
-  expect(loss.join()).toMatch(/Your best round: \d of 5 guards, \d+% captured/);
+  expect(loss.join()).toMatch(/Your best round: \d of 3 guards, \d+% captured/);
   expect(loss).toEqual(expect.arrayContaining(['Play again', 'Main menu', 'Beat the champion', 'Continue']));
   await clickButton(page, 'Continue');
   await waitForScenes(page, ['play', 'results']);
@@ -129,7 +129,7 @@ test('every exit of the pause menu drops the run', async ({ page }) => {
   });
   const clean = { round: 1, recordings: 0, early: true, even: true };
   for (const [button, after] of [
-    ['Restart run', ['play']], ['Maps', ['play', 'maps']], ['Main menu', ['play', 'menu']],
+    ['Restart run', ['play']], ['Levels', ['play', 'levels']], ['Main menu', ['play', 'menu']],
   ] as const) {
     if (!(await texts(page)).includes('You are the whole team.')) {
       await clickButton(page, 'pause');
@@ -139,8 +139,8 @@ test('every exit of the pause menu drops the run', async ({ page }) => {
     }
     await startByClick(page);
     // Into the second round, so that there is something to forget.
-    await moveTo(page, 690, 540);
-    await moveTo(page, 700, 550);
+    await moveTo(page, 690, 640);
+    await moveTo(page, 700, 650);
     await expect.poll(() => page.evaluate(() => window.__fiveOfMe!.run.round), { timeout: 20_000 }).toBe(2);
     await clickButton(page, 'pause');
     await waitForScenes(page, ['play', 'pause']);
@@ -149,7 +149,7 @@ test('every exit of the pause menu drops the run', async ({ page }) => {
     expect(await fresh(), button).toEqual(clean);
     expect(await phase(page), button).toBe(button === 'Restart run' ? 'playing' : 'idle');
     expect(await savedRuns(page), button).toBe(0);
-    if (button === 'Maps') {
+    if (button === 'Levels') {
       await clickButton(page, 'Main menu');
       await waitForScenes(page, ['play', 'menu']);
     }

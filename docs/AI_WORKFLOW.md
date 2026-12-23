@@ -25,6 +25,7 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | M5: artwork (heroes, enemies, floor, walls, site, title, logo) | Claude, with Blender | Modelled in Blender with Claude. The models are in `art/source` | |
 | 2026-12-23 | M5, part A: pictures in the game, loading screen, movements, effects, intro, menu, portraits, tests | Claude Code (environment not confirmed yet) | Only the drawing changed, behind the interface prepared in M4. `SIM.version` is still 2, and old runs and demo runs stay valid | The browser tests found a result line that was cut off beside the portraits, and two mistakes from M4 in the timer that returns to the menu. All fixed |
 | 2026-12-23 | M5, part B: Shield, Sniper and Scout with rules, drawing, sounds and tests | Claude Code (environment not confirmed yet) | New rules in the simulation, but the three present maps have Sentries only and give the same results as before. `SIM.version` is still 2 | The browser tests found that the longer tuning panel covered a button of the game. Fixed in the panel, not in the test |
+| 2026-12-23 | M5, part C: two sites, nine levels, Challenge and Free Play, progress on the device, booth mode, tests | Claude Code (environment not confirmed yet) | Six new layouts, tuned with the bots. The bots walk every route of every level | A run in Firefox showed that the click that skips the introduction of an enemy also fired a shot, for as long as the button was held. Fixed in the input, with a unit test and a stricter browser test |
 
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
@@ -155,3 +156,19 @@ An honest record of which tool did what. Tools are logged only when they were re
   WebKit of Playwright). Both failures were the covered button. After the fix the tests of the panel
   passed in all three browsers. The full run was not repeated after this change to the panel.
 - The new sounds have not been judged by ear.
+
+## Decisions made during M5, part C
+- With two sites the capture grows only while each of them holds somebody. It is as fast as with one site.
+- A win opens the next level only when it is the present Challenge level. A win in Free Play counts as a
+  best result, but opens nothing.
+- Progress is kept in the browser and repaired when it is damaged. Best results belong to one version of
+  the rules and are forgotten with it. The levels that were won stay.
+- Booth mode forgets the progress of the visitor after the idle reset, never a leaderboard.
+- An introduction lasts 2.4 s and waits while the player is in another window. An enemy counts as met on
+  the device, so it is not introduced again after a reload.
+- Two old maps changed a little: on Crossfire one guard stood too close to the timer, and on Three Lanes
+  one guard looks another way, which makes the level easier.
+- Browser tests in Chromium, Firefox and WebKit, 3 at a time: 171 passed, 4 failed, 2 skipped (no Web
+  Audio in the WebKit of Playwright). One failure was the shot described above. The other three were in
+  WebKit: two idle tests and the 50 runs. They passed when repeated alone with 2 at a time. The likely
+  cause is the busy computer, but this was not proven.

@@ -66,7 +66,7 @@ describe('what a run sounds like', () => {
   });
 
   it('has a sound for shots, a hit, a rising capture and the win', () => {
-    const map = makeMap({ site: { x: 300, y: 450, r: 60 }, guards: [guardAt(600, 450, 1)] });
+    const map = makeMap({ sites: [{ x: 300, y: 450, r: 60 }], guards: [guardAt(600, 450, 1)] });
     const { of } = listen(map, (tick) => (tick < 60 ? go(300, 450) : fire(600, 450)));
     expect(of('shot').length).toBeGreaterThan(0);
     expect(of('hit')).toHaveLength(1);
@@ -97,9 +97,14 @@ describe('hints after a loss', () => {
   ])('%i guards and %i ticks of capture', (kills, captureTicks, text) => {
     expect(hintFor({ kills, captureTicks }, 5)).toMatch(text);
   });
+  it('explains two sites to somebody who gets past the first guard', () => {
+    expect(hintFor({ kills: 1, captureTicks: 0 }, 5, 2)).toMatch(/Both circles/);
+    expect(hintFor({ kills: 1, captureTicks: 20 }, 5, 2)).toMatch(/Both circles/);
+    expect(hintFor({ kills: 0, captureTicks: 0 }, 5, 2)).toMatch(/distract/);
+  });
   it('are short', () => {
-    for (const kills of [0, 1, 5]) for (const captureTicks of [0, 50]) {
-      expect(hintFor({ kills, captureTicks }, 5).length).toBeLessThan(75);
+    for (const kills of [0, 1, 5]) for (const captureTicks of [0, 50]) for (const sites of [1, 2]) {
+      expect(hintFor({ kills, captureTicks }, 5, sites).length).toBeLessThan(75);
     }
   });
 });

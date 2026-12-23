@@ -1,4 +1,4 @@
-import type { MapData } from '../maps/types';
+import type { MapData, Site } from '../maps/types';
 import { SIM } from '../config';
 import { length } from './geometry';
 import { stepGuard } from './guards';
@@ -7,8 +7,8 @@ import type { Input, SimState } from './types';
 
 /** The state every round starts from. It depends only on the map and the team size. */
 export function createState(map: MapData, members: number): SimState {
-  const toSiteX = map.site.x - map.spawn.x;
-  const toSiteY = map.site.y - map.spawn.y;
+  const toSiteX = map.sites[0]!.x - map.spawn.x;
+  const toSiteY = map.sites[0]!.y - map.spawn.y;
   const toSite = length(toSiteX, toSiteY);
   return {
     map,
@@ -61,12 +61,7 @@ export function step(state: SimState, inputs: readonly (Input | null)[]): SimSta
   for (let i = 0; i < state.members.length; i++) stepMember(state, i, inputs[i] ?? null);
   for (let i = 0; i < state.guards.length; i++) stepGuard(state, i);
 
-  const { x, y, r } = state.map.site;
-  state.capturing = state.members.some((m) => {
-    const dx = m.x - x;
-    const dy = m.y - y;
-    return m.alive && dx * dx + dy * dy <= r * r;
-  });
+  state.capturing = state.map.sites.every((site) => isHeld(state, site));
   if (state.capturing) state.capture += 1;
 
   if (state.capture >= SIM.captureTicks) state.outcome = 'won';
@@ -74,4 +69,13 @@ export function step(state: SimState, inputs: readonly (Input | null)[]): SimSta
     state.outcome = 'lost';
   }
   return state;
+}
+
+/** True while a living member stands in the circle. */
+export function isHeld(state: SimState, { x, y, r }: Site): boolean {
+  return state.members.some((m) => {
+    const dx = m.x - x;
+    const dy = m.y - y;
+    return m.alive && dx * dx + dy * dy <= r * r;
+  });
 }

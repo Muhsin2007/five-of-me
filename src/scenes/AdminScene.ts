@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isBoothMode, setBoothMode } from '../booth/boothMode';
 import { loadDefaultMap, saveDefaultMap } from '../booth/defaultMap';
 import type { Board } from '../board/Board';
 import { runsToCsv } from '../board/csv';
@@ -19,6 +20,7 @@ const FIRST_ROW = 300;
 const ROW_STEP = 52;
 const LEFT = 130;
 const WIDTH = 1340;
+const NOT_KEPT = 'Storage is unavailable, so this was not kept';
 
 /** For the staff of the booth. Opened by holding the bottom left corner of the main menu. */
 export class AdminScene extends Phaser.Scene {
@@ -63,9 +65,10 @@ export class AdminScene extends Phaser.Scene {
   private showLists(): void {
     const { mapId } = this;
     MAPS.forEach(({ id, name }, i) => {
-      this.button(LEFT + 130 + i * 270, 125, 260, name, () => { this.mapId = id; this.page = 0; this.refresh(); },
-        { fill: id === mapId ? COLOR.buttonHover : COLOR.row });
+      this.button(LEFT + 34 + i * 80, 125, 68, `${i + 1}`, () => { this.mapId = id; this.page = 0; this.refresh(); },
+        { name, fill: id === mapId ? COLOR.buttonHover : COLOR.row });
     });
+    this.text(LEFT + 9 * 80 + 20, 125, 36, getMap(mapId).name).setName('level');
 
     const played = this.board.played;
     const [stats] = statsByMap(played, [mapId]);
@@ -80,7 +83,7 @@ export class AdminScene extends Phaser.Scene {
     const pages = Math.max(1, Math.ceil(runs.length / PAGE));
     this.page = Math.min(this.page, pages - 1);
     runs.slice(this.page * PAGE, (this.page + 1) * PAGE).forEach((run, i) => this.addRow(run, FIRST_ROW + i * ROW_STEP));
-    if (runs.length === 0) this.text(LEFT, FIRST_ROW, 30, 'No runs of players on this map', '#c4cbdb');
+    if (runs.length === 0) this.text(LEFT, FIRST_ROW, 30, 'No runs of players on this level', '#c4cbdb');
     if (pages > 1) {
       this.text(LEFT + WIDTH - 150, 215, 28, `${this.page + 1} / ${pages}`, '#c4cbdb', 0.5);
       this.button(LEFT + WIDTH - 260, 215, 80, '<', () => this.turn(-1, pages), { name: 'previous page' });
@@ -90,11 +93,15 @@ export class AdminScene extends Phaser.Scene {
     const today = playedOn(played, Date.now());
     const isDefault = loadDefaultMap() === mapId;
     this.text(this.scale.width / 2, 755, 26, this.notice, '#ffe14a', 0.5).setName('notice');
-    this.button(280, 825, 280, 'Main menu', () => leaveTo(this, 'menu'), { fill: COLOR.own, hover: COLOR.ownHover });
-    this.button(600, 825, 320, isDefault ? 'Default map' : 'Make default', () => this.makeDefault(), { name: 'default map' });
-    this.button(930, 825, 300, 'Export CSV', () => this.exportCsv(played));
-    this.button(1260, 825, 320, 'Clear today', () => this.ask(
-      `Delete all runs of today (${today.length}), on every map?`, () => this.remove(today)));
+    const booth = isBoothMode();
+    this.button(240, 825, 220, 'Main menu', () => leaveTo(this, 'menu'), { fill: COLOR.own, hover: COLOR.ownHover });
+    this.button(500, 825, 270, isDefault ? 'Default level' : 'Make default', () => this.makeDefault(), { name: 'default level' });
+    this.button(800, 825, 300, `Booth mode: ${booth ? 'on' : 'off'}`, () => this.switchBooth(!booth), {
+      name: 'booth mode', fill: booth ? COLOR.own : COLOR.button, hover: booth ? COLOR.ownHover : COLOR.buttonHover,
+    });
+    this.button(1082, 825, 234, 'Export CSV', () => this.exportCsv(played));
+    this.button(1340, 825, 250, 'Clear today', () => this.ask(
+      `Delete all runs of today (${today.length}), on every level?`, () => this.remove(today)));
   }
 
   private showQuestion({ text, onYes }: { text: string; onYes: () => void }): void {
@@ -134,8 +141,14 @@ export class AdminScene extends Phaser.Scene {
 
   private makeDefault(): void {
     const kept = saveDefaultMap(this.mapId);
-    playScene(this).select(this.mapId);
-    this.notice = kept ? `${getMap(this.mapId).name} is selected for every new visitor` : 'Storage is unavailable, so this was not kept';
+    playScene(this).freeLevel = this.mapId;
+    this.notice = kept ? `Free Play opens with ${getMap(this.mapId).name}` : NOT_KEPT;
+    this.show();
+  }
+
+  private switchBooth(on: boolean): void {
+    if (!setBoothMode(on)) this.notice = NOT_KEPT;
+    else this.notice = on ? 'Every new visitor starts at level 1' : 'The Challenge goes on where the last visitor stopped';
     this.show();
   }
 

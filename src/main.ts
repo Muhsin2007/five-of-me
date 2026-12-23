@@ -5,11 +5,14 @@ import { Board } from './board/Board';
 import { checkForUpdates } from './pwa';
 import { AdminScene } from './scenes/AdminScene';
 import { BoardScene } from './scenes/BoardScene';
+import { EndingScene } from './scenes/EndingScene';
 import { IdleScene } from './scenes/IdleScene';
 import { IntroScene } from './scenes/IntroScene';
 import { LoadingScene } from './scenes/LoadingScene';
 import { LossScene } from './scenes/LossScene';
-import { MapsScene } from './scenes/MapsScene';
+import { LevelsScene } from './scenes/LevelsScene';
+import { MeetScene } from './scenes/MeetScene';
+import type { Mode } from './scenes/navigation';
 import { MenuScene } from './scenes/MenuScene';
 import { PauseScene } from './scenes/PauseScene';
 import { PlayScene } from './scenes/PlayScene';
@@ -17,6 +20,8 @@ import { ReplayScene } from './scenes/ReplayScene';
 import { ResultsScene } from './scenes/ResultsScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import type { Phase } from './scenes/RunFlow';
+import { progress } from './progress';
+import type { Progress } from './progress/progress';
 import { settings } from './settings';
 import type { RunState } from './sim/run';
 
@@ -27,6 +32,8 @@ declare global {
       readonly run: RunState;
       /** What the run is doing: see RunFlow. */
       readonly phase: Phase;
+      readonly mode: Mode;
+      readonly progress: Progress;
       readonly board: Board;
       /** The run that is being replayed, or null. */
       readonly replay: RunState | null;
@@ -81,8 +88,8 @@ const game = new Phaser.Game({
   render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
   // Later scenes are drawn on top. Only the first one starts by itself.
   scene: [
-    new LoadingScene(), play, new IntroScene(), new MenuScene(board), new MapsScene(), new LossScene(board), new ResultsScene(board),
-    new BoardScene(board), replay, new PauseScene(), new SettingsScene(), new AdminScene(board), idle,
+    new LoadingScene(), play, new IntroScene(), new MenuScene(board), new LevelsScene(), new MeetScene(), new LossScene(board), new ResultsScene(board),
+    new BoardScene(board), new EndingScene(), replay, new PauseScene(), new SettingsScene(), new AdminScene(board), idle,
   ],
 });
 
@@ -108,6 +115,12 @@ if (import.meta.env.DEV) {
     },
     get phase() {
       return play.flow.phase;
+    },
+    get mode() {
+      return play.mode;
+    },
+    get progress() {
+      return progress.current;
     },
     board,
     get replay() {

@@ -1,5 +1,5 @@
 /**
- * Records the runs that ship with the repository: 5 sample runs per map for the
+ * Records the runs that ship with the repository: 3 sample runs per map for the
  * leaderboard, and one won run per map that the tests play again. All of them
  * are played by a bot, not by people, and pass the same verification as a
  * player's run. Run this again after any change to SIM or to a map.
@@ -22,9 +22,15 @@ const WINS = 'tests/winning-runs.json';
 const ATTEMPTS = 400;
 /** The best bot of a map gets the first name. All of them say that they are bots. */
 const NAMES: Record<string, string[]> = {
-  'three-lanes': ['ROCKETBOT', 'PIXELBOT', 'COMETBOT', 'WAFFLEBOT', 'OOPSBOT'],
-  crossfire: ['CAPTAINCLONEBOT', 'MANGOBOT', 'PANDABOT', 'NOODLEBOT', 'WHOOPSBOT'],
-  timing: ['TICKTOCKBOT', 'TURBOSNAILBOT', 'BISCUITBOT', 'SLEEPYBOT', 'TOOLATEBOT'],
+  'first-steps': ['COMETBOT', 'WAFFLEBOT', 'STUMBLEBOT'],
+  'three-lanes': ['ROCKETBOT', 'PIXELBOT', 'OOPSBOT'],
+  crossfire: ['CAPTAINCLONEBOT', 'MANGOBOT', 'WHOOPSBOT'],
+  'shield-wall': ['SNEAKYBOT', 'PANCAKEBOT', 'BONKBOT'],
+  timing: ['TICKTOCKBOT', 'TURBOSNAILBOT', 'TOOLATEBOT'],
+  'long-shot': ['ZIGZAGBOT', 'PANDABOT', 'STANDSTILLBOT'],
+  alarm: ['TIPTOEBOT', 'NOODLEBOT', 'LOUDBOT'],
+  'full-house': ['MAESTROBOT', 'BISCUITBOT', 'SLEEPYBOT'],
+  'two-places': ['TWINBOT', 'MIRRORBOT', 'LONELYBOT'],
 };
 
 const skill = SKILLS.find((s) => s.name === 'average')!;
@@ -42,8 +48,8 @@ function record(map: MapData): { demos: Run[]; win: Run } {
     const { run } = playRun(map, skill, makeRandom(seed));
     played.push(recordRun(run, { id: `demo-${map.id}-${seed}`, createdAt, source: 'demo' }));
   }
-  // A winner of every team size from 2 to 5, and one lost run.
-  const winners = [2, 3, 4, 5].map((n) => typical(played.filter((r) => r.won && r.members === n), `${n} members`));
+  // Winners with a small and with a large team, and one lost run.
+  const winners = [3, 5].map((n) => typical(played.filter((r) => r.won && r.members === n), `${n} members`));
   const lost = typical(played.filter((r) => !r.won), 'a loss');
   const demos = [...winners, lost].sort(compareRuns).map((run, i) => {
     const nick = NAMES[map.id]![i]!;

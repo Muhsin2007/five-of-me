@@ -56,7 +56,7 @@ describe('recording', () => {
   });
 
   it('is replayed exactly by the clone', () => {
-    const map = makeMap({ walls: [{ x: 300, y: 300, w: 60, h: 300 }], site: { x: 1500, y: 60, r: 1 } });
+    const map = makeMap({ walls: [{ x: 300, y: 300, w: 60, h: 300 }], sites: [{ x: 1500, y: 60, r: 1 }] });
     const script = roundScript(map, 3, 1);
     const run = createRun(map);
     const original: Member[] = [];
@@ -122,7 +122,7 @@ describe('rounds', () => {
   });
 
   it('end the run on a win', () => {
-    const run = createRun(makeMap({ site: { ...SPAWN, r: 60 } }));
+    const run = createRun(makeMap({ sites: [{ ...SPAWN, r: 60 }] }));
     playRound(run);
     expect(run.sim).toMatchObject({ outcome: 'won', tick: SIM.captureTicks });
     expect(run.finished).toBe(true);
@@ -133,7 +133,7 @@ describe('rounds', () => {
     // The site is close to the spawn and out of the guard's sight.
     const site = { x: SPAWN.x, y: SPAWN.y + 120, r: 60 };
     const travel = Math.ceil(120 / SIM.memberSpeed);
-    const run = createRun({ ...GUARDED, site });
+    const run = createRun({ ...GUARDED, sites: [site] });
     // Round 1: arrive a little too late to finish the capture alone.
     playRound(run, ({ sim }) => (sim.tick < SIM.roundTicks - SIM.captureTicks ? STAY : go(site.x, site.y)));
     expect(run.sim.outcome).toBe('lost');

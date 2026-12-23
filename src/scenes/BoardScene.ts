@@ -3,13 +3,13 @@ import type { Board } from '../board/Board';
 import { boardRows, playedOn, winsToBeat, type Row } from '../board/ranking';
 import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
-import { MAPS, getMap } from '../maps';
+import { MAPS, getMap, levelNumber } from '../maps';
 import { Button } from '../render/Button';
 import { fitText } from '../render/fit';
 import { label } from '../render/label';
 import { COLOR } from '../render/palette';
 import { ClickLock } from './ClickLock';
-import { beatChampion, leaveTo, open, startRun, type BoardData, type ReplayData, type Tab } from './navigation';
+import { beatChampion, leaveTo, nextLevel, open, startRun, type BoardData, type ReplayData, type Tab } from './navigation';
 
 const TABS: readonly { tab: Tab; text: string }[] = [
   { tab: 'today', text: 'Today' },
@@ -20,7 +20,7 @@ const ROW_STEP = 50;
 const ROW_WIDTH = 1420;
 const NICK_WIDTH = 510;
 
-/** The leaderboard of one map at a time. A click on a row plays that run. */
+/** The leaderboard of one level at a time. A click on a row plays that run. */
 export class BoardScene extends Phaser.Scene {
   private view!: BoardData;
   /** The tab the player asked for, or null while the board chooses. */
@@ -61,7 +61,7 @@ export class BoardScene extends Phaser.Scene {
     this.view = { ...this.view, mapId };
     const { ownId } = this.view;
     this.own = ownId === null ? undefined : this.board.runs(mapId).find((run) => run.id === ownId);
-    this.title.setText(`LEADERBOARD - ${getMap(mapId).name}`);
+    this.title.setText(`LEADERBOARD - ${levelNumber(mapId)}. ${getMap(mapId).name}`);
 
     this.actions.forEach((button) => button.destroy());
     this.showActions();
@@ -69,18 +69,20 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private showActions(): void {
-    const { own, view: { mapId } } = this;
+    const { own, view: { mapId, wonLevel } } = this;
     const main = { fill: COLOR.own, hover: COLOR.ownHover };
     const actions = [
       { text: 'Main menu', onClick: () => leaveTo(this, 'menu') },
       ...(own ? [{ text: 'Watch replay', onClick: () => this.watch(own) }] : []),
       ...(winsToBeat(this.board.runs(mapId)).length > 0
         ? [{ text: 'Beat the champion', onClick: () => beatChampion(this, mapId) }] : []),
-      { text: own ? 'Play again' : 'Play', onClick: () => startRun(this, mapId), ...main },
+      { text: own ? 'Play again' : 'Play', onClick: () => startRun(this, mapId), ...(own && wonLevel ? {} : main) },
+      ...(own && wonLevel ? [{ text: 'Next level', onClick: () => nextLevel(this, mapId), ...main }] : []),
     ];
+    const step = Math.min(365, 1500 / actions.length);
     this.actions = actions.map(({ text, onClick, ...colors }, i) =>
-      new Button(this, this.scale.width / 2 + (i - (actions.length - 1) / 2) * 365, 835, 345, 84, text, onClick, {
-        ...colors, size: 36, ready: this.lock.isOpen,
+      new Button(this, this.scale.width / 2 + (i - (actions.length - 1) / 2) * step, 835, step - 18, 84, text, onClick, {
+        ...colors, size: actions.length > 4 ? 30 : 36, ready: this.lock.isOpen,
       }));
   }
 
@@ -101,7 +103,7 @@ export class BoardScene extends Phaser.Scene {
 
     const left = (this.scale.width - ROW_WIDTH) / 2;
     MAPS.forEach(({ id, name }, i) => {
-      this.addTab(left + 130 + i * 270, 260, name, id === this.view.mapId, () => this.showMap(id));
+      this.addTab(left + 34 + i * 80, 68, `${i + 1}`, id === this.view.mapId, () => this.showMap(id), name);
     });
     TABS.forEach(({ tab: other, text }, i) => {
       this.addTab(left + ROW_WIDTH - 310 + i * 210, 200, text, other === tab, () => this.choose(other));
@@ -116,9 +118,9 @@ export class BoardScene extends Phaser.Scene {
     }
   }
 
-  private addTab(x: number, width: number, text: string, chosen: boolean, onClick: () => void): void {
+  private addTab(x: number, width: number, text: string, chosen: boolean, onClick: () => void, name = text): void {
     this.content.push(new Button(this, x, 128, width, 60, text, onClick, {
-      size: 32, ready: this.lock.isOpen, fill: chosen ? COLOR.buttonHover : COLOR.row,
+      size: 32, name, ready: this.lock.isOpen, fill: chosen ? COLOR.buttonHover : COLOR.row,
     }));
   }
 

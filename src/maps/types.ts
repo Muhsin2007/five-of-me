@@ -28,13 +28,21 @@ export interface GuardSpec {
   readonly patrol?: readonly PatrolPoint[];
 }
 
+/** A capture point: a circle that somebody has to stand in. */
+export interface Site {
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+}
+
 export interface MapData {
   readonly id: string;
   readonly name: string;
   readonly width: number;
   readonly height: number;
   readonly spawn: { readonly x: number; readonly y: number };
-  readonly site: { readonly x: number; readonly y: number; readonly r: number };
+  /** One or two. With two of them, both must hold somebody at the same time. */
+  readonly sites: readonly Site[];
   readonly walls: readonly Rect[];
   readonly guards: readonly GuardSpec[];
 }

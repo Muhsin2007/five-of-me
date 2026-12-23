@@ -6,6 +6,7 @@ import { coneCos, kindAt, visionRange } from '../src/sim/kinds';
 import { createRun, isLiveAlive, liveIndex, nextRound, stepRun } from '../src/sim/run';
 import type { RunState } from '../src/sim/run';
 import type { Input } from '../src/sim/types';
+import { ROUTES } from './routes';
 
 export interface Skill {
   name: string;
@@ -21,46 +22,6 @@ export const SKILLS: Skill[] = [
   { name: 'strong', reaction: 10, aimError: 14 },
 ];
 
-/** A place to walk to. With 'look' the bot waits there until no guard watches the next place. */
-type Stop = [x: number, y: number, look?: 'look'];
-
-interface Route {
-  name: string;
-  stops: Stop[];
-}
-
-const ROUTES: Record<string, Route[]> = {
-  'three-lanes': [
-    { name: 'top', stops: [[315, 100], [560, 150], [700, 190], [960, 190], [1000, 200], [1200, 200], [1260, 450]] },
-    { name: 'middle, above', stops: [[420, 450], [600, 350], [780, 350], [950, 450], [1150, 450], [1260, 450]] },
-    { name: 'middle, below', stops: [[420, 450], [600, 550], [780, 550], [950, 450], [1150, 450], [1260, 450]] },
-    { name: 'bottom', stops: [[315, 800], [560, 750], [660, 710], [1000, 710], [1200, 660], [1260, 450]] },
-  ],
-  crossfire: [
-    { name: 'left gap', stops: [[620, 720], [625, 560], [720, 470], [800, 420]] },
-    { name: 'right gap', stops: [[980, 720], [975, 560], [880, 470], [800, 420]] },
-    { name: 'far left', stops: [[330, 720], [300, 600], [440, 520], [440, 230, 'look'], [650, 210], [800, 400]] },
-    { name: 'far right', stops: [[1270, 720], [1300, 600], [1160, 520], [1160, 230, 'look'], [950, 210], [800, 400]] },
-  ],
-  timing: [
-    { name: 'top', stops: [[150, 560], [150, 270], [400, 200, 'look'], [700, 160], [900, 120, 'look'], [1100, 100], [1400, 230]] },
-    { name: 'middle', stops: [[150, 560], [180, 290], [340, 300, 'look'], [350, 400], [680, 375, 'look'], [850, 375], [890, 490], [1100, 520], [1120, 330], [1400, 230]] },
-    { name: 'bottom', stops: [[600, 790, 'look'], [850, 740], [880, 570], [1100, 540, 'look'], [1430, 460], [1440, 260]] },
-    { name: 'far bottom', stops: [[600, 830, 'look'], [1000, 830], [1370, 780, 'look'], [1500, 450], [1440, 260]] },
-  ],
-};
-
-/** Stops that a bot cannot reach in a straight line. A stuck bot would make a map look harder than it is. */
-export function routeProblems(map: MapData): string[] {
-  return ROUTES[map.id]!.flatMap(({ name, stops }) => stops.flatMap(([x, y], i) => {
-    const [fromX, fromY] = i > 0 ? stops[i - 1]! : [map.spawn.x, map.spawn.y];
-    const inWall = map.walls.some((w) => length(
-      x - Math.max(w.x, Math.min(x, w.x + w.w)), y - Math.max(w.y, Math.min(y, w.y + w.h)),
-    ) < SIM.memberRadius);
-    return inWall || !lineOfSight(fromX, fromY, x, y, map.walls) ? [`${map.id}, ${name}: stop ${i + 1}`] : [];
-  }));
-}
-
 /** A bot that waits for a guard to look away gives up after this many ticks. */
 const PATIENCE = 240;
 
@@ -72,10 +33,30 @@ export function makeRandom(seed: number): () => number {
   };
 }
 
-/** People repeat what nearly worked, so the bot mostly returns to its best route. */
-function chooseRoute(progress: readonly number[], random: () => number): number {
-  const best = progress.indexOf(Math.max(...progress));
-  return progress[best]! > 0 && random() < 0.65 ? best : Math.floor(random() * progress.length);
+/** What the bot remembers from the rounds before. */
+interface Memory {
+  /** How far it got on every route, from 0 to 1. */
+  progress: number[];
+  /** How many of its copies stood in each site when their round ended. */
+  held: number[];
+}
+
+/**
+ * People repeat what nearly worked, so the bot mostly returns to its best route.
+ * With two sites it goes where it has left fewer copies.
+ */
+function chooseRoute(map: MapData, { progress, held }: Memory, random: () => number): number {
+  const fewest = Math.min(...held);
+  const open = ROUTES[map.id]!.flatMap(({ site = 0 }, i) => (held[site] === fewest ? [i] : []));
+  const best = open.reduce((a, b) => (progress[b]! > progress[a]! ? b : a));
+  return progress[best]! > 0 && random() < 0.65 ? best : open[Math.floor(random() * open.length)]!;
+}
+
+/** Whether a shot from (x, y) can hurt this guard: a Shield has to be hit from the side or from behind. */
+function isOpen(run: RunState, index: number, x: number, y: number): boolean {
+  const g = run.sim.guards[index]!;
+  if (kindAt(run.map, index) !== 'shield') return true;
+  return (x - g.x) * g.dirX + (y - g.y) * g.dirY < SIM.shieldFrontCos * length(x - g.x, y - g.y);
 }
 
 /** Whether a living guard could see a member at this place now. */
@@ -90,9 +71,9 @@ function isWatched(run: RunState, x: number, y: number): boolean {
 }
 
 /** Plays one round and returns the number of the route. */
-function playRound(run: RunState, skill: Skill, progress: number[], random: () => number): number {
-  const choice = chooseRoute(progress, random);
-  const route = ROUTES[run.map.id]![choice]!.stops;
+function playRound(run: RunState, skill: Skill, memory: Memory, random: () => number): number {
+  const choice = chooseRoute(run.map, memory, random);
+  const { stops: route, site = 0 } = ROUTES[run.map.id]![choice]!;
   // Later rounds: sometimes let the clones go first.
   const delay = run.round > 1 ? Math.floor(random() * 60) : 0;
   let leg = 0;
@@ -109,7 +90,8 @@ function playRound(run: RunState, skill: Skill, progress: number[], random: () =
     const me = run.sim.members[liveIndex(run)]!;
     let input: Input = { x: Math.round(me.x), y: Math.round(me.y), fire: false };
     if (isLiveAlive(run)) {
-      const enemy = run.sim.guards.findIndex((g) => g.alive
+      const enemy = run.sim.guards.findIndex((g, i) => g.alive
+        && isOpen(run, i, me.x, me.y)
         && length(g.x - me.x, g.y - me.y) < SIM.memberShotRange - 10
         && lineOfSight(me.x, me.y, g.x, g.y, run.map.walls));
       if (enemy !== seen) {
@@ -140,7 +122,8 @@ function playRound(run: RunState, skill: Skill, progress: number[], random: () =
     }
     stepRun(run, input);
   }
-  progress[choice] = Math.max(progress[choice]!, leg / route.length);
+  memory.progress[choice] = Math.max(memory.progress[choice]!, leg / route.length);
+  if (isLiveAlive(run) && leg === route.length - 1) memory.held[site]! += 1;
   return choice;
 }
 
@@ -153,9 +136,9 @@ export interface BotRun {
 /** Plays a whole run, up to five rounds. */
 export function playRun(map: MapData, skill: Skill, random: () => number): BotRun {
   const run = createRun(map);
-  const progress = ROUTES[map.id]!.map(() => 0);
+  const memory: Memory = { progress: ROUTES[map.id]!.map(() => 0), held: map.sites.map(() => 0) };
   for (;;) {
-    const choice = playRound(run, skill, progress, random);
+    const choice = playRound(run, skill, memory, random);
     if (run.finished) return { run, route: ROUTES[map.id]![choice]!.name };
     nextRound(run);
   }

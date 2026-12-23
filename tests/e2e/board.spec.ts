@@ -25,7 +25,7 @@ test('a run gets a nick, stays on the board after a reload, and its replay ends 
   await loseRun(page);
 
   const [result, place] = await texts(page);
-  expect(result).toMatch(/^Lost - \d\/5 guards, \d+% captured$/);
+  expect(result).toMatch(/^Lost - \d\/3 guards, \d+% captured$/);
   expect(place).toBe('You are #1 of 1 today');
 
   // A nick with a word from the blocklist is refused as soon as it is typed, and cannot be saved.
@@ -53,7 +53,7 @@ test('a run gets a nick, stays on the board after a reload, and its replay ends 
 
   const stored = await page.evaluate(() => {
     const { board: all } = window.__fiveOfMe!;
-    const mine = all.runs('three-lanes').filter((run) => run.source === 'player');
+    const mine = all.runs('first-steps').filter((run) => run.source === 'player');
     return mine.map(({ won, kills, captureTicks }) => ({ won, best: [kills, captureTicks] }));
   });
   expect(stored).toHaveLength(1);
@@ -94,7 +94,7 @@ test('Play again leaves nothing of the previous run', async ({ page }) => {
       inputsMatchTicks: current.length === sim.tick,
       startedOver: sim.tick < 60,
       // The click on the button is not a shot, and the character waits for the mouse.
-      quiet: current.every((i) => !i.fire && i.x === 110 && i.y === 450),
+      quiet: current.every((i) => !i.fire && i.x === 120 && i.y === 450),
     };
   });
   expect(fresh).toEqual({
@@ -118,15 +118,15 @@ test('demo runs are labelled, not numbered, and replay to the result on the boar
   await waitForScenes(page, ['play', 'board']);
   // Nobody has played today, so the board opens on "All time".
   const board = await texts(page);
-  expect(board.filter((text) => text === 'DEMO')).toHaveLength(5);
+  expect(board.filter((text) => text === 'DEMO')).toHaveLength(3);
   expect(board.filter((text) => text.startsWith('#'))).toEqual([]);
 
   const first = await page.evaluate(() => {
-    const run = window.__fiveOfMe!.board.runs('three-lanes').find((r) => r.nick === 'ROCKETBOT')!;
+    const run = window.__fiveOfMe!.board.runs('first-steps').find((r) => r.nick === 'COMETBOT')!;
     return { won: run.won, tick: run.timeTicks, best: [run.kills, run.captureTicks] };
   });
   expect(first.won).toBe(true);
-  await clickButton(page, 'row ROCKETBOT');
+  await clickButton(page, 'row COMETBOT');
   const end = await watchToTheEnd(page);
   expect(end).toMatchObject(first);
   expect(board).toContain(end.texts.find((text) => text.includes(' of me - ')));
@@ -161,7 +161,7 @@ test('a run that does not match its inputs is not saved', async ({ page }) => {
   await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
   const saved = await page.evaluate(() =>
-    window.__fiveOfMe!.board.runs('three-lanes').filter((run) => run.source === 'player').length);
+    window.__fiveOfMe!.board.runs('first-steps').filter((run) => run.source === 'player').length);
   expect(saved).toBe(0);
 });
 
@@ -176,7 +176,7 @@ test('a very long nick can be typed on a keyboard, is kept whole and fits the sc
   await page.keyboard.press('Enter');
   await waitForScenes(page, ['play', 'board']);
   const saved = await page.evaluate(() =>
-    window.__fiveOfMe!.board.runs('three-lanes').filter((run) => run.source === 'player').map((run) => run.nick));
+    window.__fiveOfMe!.board.runs('first-steps').filter((run) => run.source === 'player').map((run) => run.nick));
   expect(saved).toEqual([nick]);
   expect((await texts(page)).filter((text) => /^W+\.\.\.$/.test(text))).toHaveLength(1);
   expect(errors).toEqual([]);
