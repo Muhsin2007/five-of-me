@@ -14,6 +14,11 @@ export interface FinishedData {
   readonly finished: FinishedRun;
 }
 
+export interface SettingsData {
+  /** The screen that opened them. */
+  readonly back: 'menu' | 'pause';
+}
+
 export type Tab = 'today' | 'all';
 
 export interface BoardData {

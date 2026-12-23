@@ -11,6 +11,7 @@ import { Effects } from '../render/Effects';
 import { Hud } from '../render/Hud';
 import { Poses } from '../render/poses';
 import { COLOR } from '../render/palette';
+import { shake } from '../render/shake';
 import { createWorld, type Aim, type World } from '../render/World';
 import { Ghost } from '../replay/Ghost';
 import { isLiveAlive, liveIndex, type RunState } from '../sim/run';
@@ -92,6 +93,7 @@ export class PlayScene extends Phaser.Scene {
 
     this.scene.setVisible(false);
     this.scene.launch('intro');
+    this.scene.launch('idle');
   }
 
   override update(time: number): void {
@@ -210,7 +212,7 @@ export class PlayScene extends Phaser.Scene {
     this.effects.add(sim.events);
     for (const event of sim.events) {
       if (event.type === 'shot' && event.by === 'member' && event.index === live) this.hasShot = true;
-      if (event.type === 'memberDied' && event.member === live) this.shake();
+      if (event.type === 'memberDied' && event.member === live) shake(this);
     }
     const player = sim.members[live]!;
     if (Math.hypot(player.x - map.spawn.x, player.y - map.spawn.y) > MOVED_DISTANCE) this.hasMoved = true;
@@ -257,11 +259,6 @@ export class PlayScene extends Phaser.Scene {
     if (!this.hasMoved) return touch ? 'Touch to move' : 'Move the mouse';
     if (!this.hasShot) return touch ? 'Second finger to shoot' : 'Hold to shoot';
     return null;
-  }
-
-  private shake(): void {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    this.cameras.main.shake(140, 0.004);
   }
 
   private onRestartKey(event: KeyboardEvent): void {

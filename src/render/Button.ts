@@ -71,6 +71,11 @@ export class Button {
     return this;
   }
 
+  setText(text: string): this {
+    this.text.setText(text);
+    return this;
+  }
+
   setAlpha(alpha: number): this {
     this.box.setAlpha(alpha);
     this.text.setAlpha(alpha);

@@ -12,7 +12,7 @@ import { Playback } from '../render/Playback';
 import { INTRO_MS, TitleArt } from '../render/TitleArt';
 import { audio } from '../audio';
 import { applyWaitingUpdate } from '../pwa';
-import { open, playScene, startRun, type BoardData } from './navigation';
+import { open, playScene, startRun, type BoardData, type SettingsData } from './navigation';
 
 /** Break between two showings of the run behind the menu. */
 const REPEAT_MS = 1500;
@@ -65,6 +65,7 @@ export class MenuScene extends Phaser.Scene {
       { text: 'Play', onClick: () => startRun(this) },
       { text: 'Maps', onClick: () => open(this, { key: 'maps' }) },
       { text: 'Leaderboard', onClick: () => open(this, { key: 'board', data: this.boardData() }) },
+      { text: 'Settings', onClick: () => open(this, { key: 'settings', data: { back: 'menu' } satisfies SettingsData }) },
     ];
     entries.forEach(({ text, onClick }, i) => {
       new Button(this, middle, FIRST_BUTTON + i * BUTTON_STEP, 420, 82, text, onClick,

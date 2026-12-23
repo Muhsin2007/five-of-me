@@ -56,6 +56,15 @@ export const FLOW = {
   maxFrameMs: 100,
 } as const;
 
+/** After how many ms without any input a screen returns to the main menu, for the next visitor. */
+export const IDLE = {
+  playMs: 15_000,
+  /** The screens after a run, the leaderboard, the maps, the settings and the pause menu. */
+  screenMs: 10_000,
+  /** The admin screen. In the main menu, the default map is selected again after this. */
+  staffMs: 60_000,
+} as const;
+
 const SHIPPED = [SIM, FLOW].flatMap((group) => Object.entries(group).map(([key, value]) => ({ group, key, value })));
 
 /** True while a number differs from the shipped one. Only the tuning panel of development builds does that. */

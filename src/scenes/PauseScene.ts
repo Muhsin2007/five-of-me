@@ -3,7 +3,7 @@ import { Button } from '../render/Button';
 import { label } from '../render/label';
 import { COLOR } from '../render/palette';
 import { ClickLock } from './ClickLock';
-import { leaveTo, playScene } from './navigation';
+import { leaveTo, open, playScene, type SettingsData } from './navigation';
 
 /** The menu over a paused run. Only Resume and Settings keep the run. */
 export class PauseScene extends Phaser.Scene {
@@ -22,6 +22,7 @@ export class PauseScene extends Phaser.Scene {
     const entries = [
       { text: 'Resume', onClick: () => play.resumeRun() },
       { text: 'Restart run', onClick: () => { this.scene.stop(); play.restartRun(); } },
+      { text: 'Settings', onClick: () => open(this, { key: 'settings', data: { back: 'pause' } satisfies SettingsData }) },
       { text: 'Maps', onClick: () => leaveTo(this, 'maps') },
       { text: 'Main menu', onClick: () => leaveTo(this, 'menu') },
     ];

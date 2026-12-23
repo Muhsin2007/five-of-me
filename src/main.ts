@@ -5,6 +5,7 @@ import { Board } from './board/Board';
 import { checkForUpdates } from './pwa';
 import { AdminScene } from './scenes/AdminScene';
 import { BoardScene } from './scenes/BoardScene';
+import { IdleScene } from './scenes/IdleScene';
 import { IntroScene } from './scenes/IntroScene';
 import { LossScene } from './scenes/LossScene';
 import { MapsScene } from './scenes/MapsScene';
@@ -13,7 +14,9 @@ import { PauseScene } from './scenes/PauseScene';
 import { PlayScene } from './scenes/PlayScene';
 import { ReplayScene } from './scenes/ReplayScene';
 import { ResultsScene } from './scenes/ResultsScene';
+import { SettingsScene } from './scenes/SettingsScene';
 import type { Phase } from './scenes/RunFlow';
+import { settings } from './settings';
 import type { RunState } from './sim/run';
 
 declare global {
@@ -26,7 +29,7 @@ declare global {
       readonly board: Board;
       /** The run that is being replayed, or null. */
       readonly replay: RunState | null;
-      /** Keys of the scenes on screen, from bottom to top. */
+      /** Keys of the scenes on screen, from bottom to top, without the one that watches for visitors leaving. */
       readonly scenes: string[];
       /** Visible buttons by name, with their centre in map units. */
       readonly buttons: Record<string, { x: number; y: number }>;
@@ -41,6 +44,13 @@ declare global {
       /** Sounds since the page has loaded, oldest first. */
       readonly heard: readonly string[];
       readonly audio: typeof audio;
+      readonly settings: typeof settings;
+      /** Seconds until the game returns to the main menu, while they are shown. */
+      readonly countdown: number | null;
+      /** The picture of the topmost screen shakes. */
+      readonly shaking: boolean;
+      /** Counts as an input. */
+      touch(): void;
     };
   }
 }
@@ -48,6 +58,7 @@ declare global {
 const board = new Board();
 const play = new PlayScene(board, loadDefaultMap());
 const replay = new ReplayScene();
+const idle = new IdleScene();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -68,7 +79,7 @@ const game = new Phaser.Game({
   // Later scenes are drawn on top. Only the first one starts by itself.
   scene: [
     play, new IntroScene(), new MenuScene(board), new MapsScene(), new LossScene(board), new ResultsScene(board),
-    new BoardScene(board), replay, new PauseScene(), new AdminScene(board),
+    new BoardScene(board), replay, new PauseScene(), new SettingsScene(), new AdminScene(board), idle,
   ],
 });
 
@@ -80,7 +91,7 @@ if (import.meta.env.DEV) {
   // Imported only here, so that the panel is not part of the production build.
   void import('./dev/TuningPanel').then(({ TuningPanel }) => new TuningPanel(() => play.restartRound()));
 
-  const active = (): Phaser.Scene[] => game.scene.getScenes(true);
+  const active = (): Phaser.Scene[] => game.scene.getScenes(true).filter((scene) => scene !== idle);
   const visible = (scene: Phaser.Scene | undefined): Phaser.GameObjects.GameObject[] =>
     (scene?.children.list ?? []).filter((o) => (o as Phaser.GameObjects.Rectangle).visible);
   const heard: string[] = [];
@@ -132,5 +143,13 @@ if (import.meta.env.DEV) {
     },
     heard,
     audio,
+    settings,
+    get countdown() {
+      return idle.countdown;
+    },
+    get shaking() {
+      return active().at(-1)?.cameras.main.shakeEffect.isRunning ?? false;
+    },
+    touch: () => idle.touch(),
   };
 }
