@@ -1,0 +1,52 @@
+/**
+ * Every tuning number of the game lives here.
+ *
+ * Units: distances are map units (the map is 1600 x 900), durations are ticks
+ * (60 ticks = 1 second). Angles used by the simulation are stored as
+ * precomputed cosines and sines, because trigonometric functions may differ
+ * between browsers and would break determinism.
+ */
+export const SIM = {
+  /** Bump whenever simulation behaviour or any number in this block changes. */
+  version: 1,
+  tickRate: 60,
+  roundTicks: 720,
+  maxMembers: 5,
+  captureTicks: 150,
+
+  memberRadius: 16,
+  memberSpeed: 4.5,
+  /** The character stops when the cursor is this close, so it does not jitter. */
+  memberStopDistance: 8,
+  /** Ticks a member must stand still before the first shot. */
+  memberSettleTicks: 12,
+  memberFireIntervalTicks: 15,
+  /** Shorter than guardVisionRange, so guards cannot be sniped from safety. */
+  memberShotRange: 420,
+
+  /** Half angle 12 degrees: cone in which an outliving clone auto-fires. */
+  holdConeCos: 0.9781476007338057,
+
+  guardRadius: 18,
+  guardVisionRange: 430,
+  /** Half angle 35 degrees. */
+  guardConeCos: 0.8191520442889918,
+  /** Lock-on time: the aiming line is visible this long before the shot. */
+  guardAimTicks: 30,
+  /** After losing or killing a target, keep watching that direction this long. */
+  guardLingerTicks: 45,
+  /** Turn speed 3 degrees per tick, as cosine and sine. */
+  guardTurnCos: 0.9986295347545738,
+  guardTurnSin: 0.052335956242943835,
+  guardPatrolSpeed: 1.6,
+} as const;
+
+/** Numbers that only affect pacing and presentation, never the simulation. */
+export const FLOW = {
+  /** Playback speed after the live player has died. */
+  afterDeathSpeed: 3,
+  /** Pause between rounds in ms. The brief allows at most 1500. */
+  transitionMs: 1100,
+  /** A frame longer than this counts as a stall: missed time is dropped. */
+  maxFrameMs: 100,
+} as const;
