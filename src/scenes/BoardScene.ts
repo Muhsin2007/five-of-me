@@ -3,7 +3,7 @@ import type { Board } from '../board/Board';
 import { boardRows, playedOn, type Row } from '../board/ranking';
 import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
-import { getMap } from '../maps';
+import { MAPS, getMap } from '../maps';
 import { Button } from '../render/Button';
 import { fitText } from '../render/fit';
 import { label } from '../render/label';
@@ -21,17 +21,21 @@ const ROW_STEP = 50;
 const ROW_WIDTH = 1420;
 const NICK_WIDTH = 510;
 
-/** The leaderboard. A click on a row plays that run. */
+/** The leaderboard of one map at a time. A click on a row plays that run. */
 export class BoardScene extends Phaser.Scene {
   private view!: BoardData;
   /** The tab the player asked for, or null while the board chooses. */
   private tab: Tab | null = null;
+  /** The run that was just played, while its map is shown. */
   private own: Run | undefined;
   private lock!: ClickLock;
   /** The board's revision on screen. */
   private shown = 0;
-  /** Everything that depends on the tab. Replaced as a whole. */
+  /** Everything that depends on the map and the tab. Replaced as a whole. */
   private content: { destroy(): void }[] = [];
+  /** The buttons at the bottom. They depend on the map only. */
+  private actions: Button[] = [];
+  private title!: Phaser.GameObjects.Text;
   private notice!: Phaser.GameObjects.Text;
 
   constructor(private readonly board: Board) {
@@ -42,21 +46,33 @@ export class BoardScene extends Phaser.Scene {
     this.view = data;
     this.tab = data.tab ?? null;
     this.lock = new ClickLock(this);
-    const ready = this.lock.isOpen;
     this.content = [];
+    this.actions = [];
     const { width, height } = this.scale;
     const middle = width / 2;
     this.add.rectangle(middle, height / 2, width, height, COLOR.shade, 0.9);
-    label(this, middle, 52, 56, 'LEADERBOARD');
+    this.title = label(this, middle, 52, 56, '');
     this.notice = label(this, middle, 772, 26, 'Storage is unavailable: scores are lost when this page closes', '#ffe14a')
       .setName('notice').setVisible(false);
 
-    const own = this.own = data.ownId === null ? undefined : this.board.runs(data.mapId).find((run) => run.id === data.ownId);
-    new Button(this, own ? middle + 190 : middle, 835, 340, 84, own ? 'Play again' : 'Play', () => this.play(), {
-      fill: COLOR.own, hover: COLOR.ownHover, ready,
-    });
-    if (own) new Button(this, middle - 190, 835, 340, 84, 'Watch replay', () => this.watch(own), { ready });
+    this.showMap(data.mapId);
+  }
 
+  private showMap(mapId: string): void {
+    this.view = { ...this.view, mapId };
+    const { ownId } = this.view;
+    const own = this.own = ownId === null ? undefined : this.board.runs(mapId).find((run) => run.id === ownId);
+    this.title.setText(`LEADERBOARD - ${getMap(mapId).name}`);
+
+    this.actions.forEach((button) => button.destroy());
+    const middle = this.scale.width / 2;
+    const ready = this.lock.isOpen;
+    this.actions = [
+      new Button(this, own ? middle + 190 : middle, 835, 340, 84, own ? 'Play again' : 'Play', () => this.play(), {
+        fill: COLOR.own, hover: COLOR.ownHover, ready,
+      }),
+    ];
+    if (own) this.actions.push(new Button(this, middle - 190, 835, 340, 84, 'Watch replay', () => this.watch(own), { ready }));
     this.show();
   }
 
@@ -75,10 +91,12 @@ export class BoardScene extends Phaser.Scene {
     this.content.forEach((item) => item.destroy());
     this.content = [];
 
+    const left = (this.scale.width - ROW_WIDTH) / 2;
+    MAPS.forEach(({ id, name }, i) => {
+      this.addTab(left + 130 + i * 270, 260, name, id === this.view.mapId, () => this.showMap(id));
+    });
     TABS.forEach(({ tab: other, text }, i) => {
-      const colors = other === tab ? { fill: COLOR.buttonHover } : { fill: COLOR.row };
-      const x = this.scale.width / 2 + (i - 0.5) * 260;
-      this.content.push(new Button(this, x, 128, 250, 60, text, () => this.choose(other), { size: 32, ready: this.lock.isOpen, ...colors }));
+      this.addTab(left + ROW_WIDTH - 310 + i * 210, 200, text, other === tab, () => this.choose(other));
     });
 
     const { top, own } = boardRows(tab === 'today' ? today : all, this.view.ownId);
@@ -88,6 +106,12 @@ export class BoardScene extends Phaser.Scene {
       const text = 'No runs yet today. Be the first!';
       this.content.push(label(this, this.scale.width / 2, 400, 44, text, '#c4cbdb'));
     }
+  }
+
+  private addTab(x: number, width: number, text: string, chosen: boolean, onClick: () => void): void {
+    this.content.push(new Button(this, x, 128, width, 60, text, onClick, {
+      size: 32, ready: this.lock.isOpen, fill: chosen ? COLOR.buttonHover : COLOR.row,
+    }));
   }
 
   private choose(tab: Tab): void {
@@ -125,6 +149,6 @@ export class BoardScene extends Phaser.Scene {
 
   private play(): void {
     this.scene.stop();
-    (this.scene.get('play') as PlayScene).startRun();
+    (this.scene.get('play') as PlayScene).startRun(this.view.mapId);
   }
 }

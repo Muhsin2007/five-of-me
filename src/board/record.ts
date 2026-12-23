@@ -1,4 +1,4 @@
-import { SIM } from '../config';
+import { SIM, isTuned } from '../config';
 import { getMap } from '../maps';
 import { decodeRound, encodeRound } from '../replay/encoding';
 import { resimulate } from '../replay/resimulate';
@@ -29,6 +29,7 @@ export function recordRun(
   run: RunState,
   about: { nick?: string; createdAt: number; source: Run['source']; id?: string },
 ): Run {
+  if (run.practice) throw new VerificationError('The run was played with changed numbers or a repeated round');
   return {
     id: about.id ?? newId(about.createdAt),
     nick: about.nick ?? DEFAULT_NICK,
@@ -55,6 +56,7 @@ export function verifyRun(run: Run): Run {
   if (run.simVersion !== SIM.version) {
     throw new VerificationError(`The run was played with simulation version ${run.simVersion}`);
   }
+  if (isTuned()) throw new VerificationError('Runs cannot be checked while the numbers are changed');
   const result = resultOf(resimulate(getMap(run.mapId), decodeRun(run)));
   for (const key of Object.keys(result) as (keyof Result)[]) {
     if (run[key] !== result[key]) {

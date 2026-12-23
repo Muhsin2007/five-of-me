@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { FLOW } from '../config';
-import { getMap } from '../maps';
+import { MAPS, getMap } from '../maps';
 import { Button } from '../render/Button';
 import { Effects } from '../render/Effects';
 import { Hud } from '../render/Hud';
+import { MapPicker } from '../render/MapPicker';
 import { Poses } from '../render/poses';
 import { WorldView, type Aim } from '../render/WorldView';
-import { createRun, isLiveAlive, liveIndex, nextRound, stepRun } from '../sim/run';
+import { createRun, isLiveAlive, liveIndex, nextRound, restartRound, stepRun } from '../sim/run';
 import type { RunState } from '../sim/run';
 import { FixedClock } from './clock';
 import type { BoardData, ResultsData } from './navigation';
@@ -24,7 +25,7 @@ const MOVED_DISTANCE = 30;
  * `resetRun`. There are no Phaser timers or tweens, so nothing can outlive a run.
  */
 export class PlayScene extends Phaser.Scene {
-  run: RunState = createRun(getMap('three-lanes'));
+  run: RunState = createRun(MAPS[0]!);
 
   private clock = new FixedClock();
   private poses = new Poses(this.run.sim);
@@ -41,6 +42,7 @@ export class PlayScene extends Phaser.Scene {
   private world!: WorldView;
   private effects!: Effects;
   private hud!: Hud;
+  private picker!: MapPicker;
   private boardButton!: Button;
 
   constructor() {
@@ -53,7 +55,8 @@ export class PlayScene extends Phaser.Scene {
     this.effects = new Effects(this);
     this.hud = new Hud(this, map.width, map.height);
     this.pointer = new PointerInput(this.input, map);
-    this.boardButton = new Button(this, map.width / 2, 700, 340, 80, 'Leaderboard', () => this.openBoard());
+    this.picker = new MapPicker(this, map.width / 2, 590, (id) => this.pick(id));
+    this.boardButton = new Button(this, map.width / 2, 770, 340, 74, 'Leaderboard', () => this.openBoard());
     this.input.on('pointerdown', this.onPointerDown, this);
     // The black bars beside the picture start and restart the game too.
     this.input.on('pointerdownoutside', this.onPointerDown, this);
@@ -71,6 +74,7 @@ export class PlayScene extends Phaser.Scene {
     });
 
     this.resetRun();
+    this.picker.select(map.id);
     this.setPhase('ready');
     this.hud.showStart();
   }
@@ -124,9 +128,24 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  /** A click on a map selects it. A click on the selected map starts, like a click anywhere else. */
+  private pick(mapId: string): void {
+    if (mapId === this.run.map.id) {
+      this.startRun();
+      return;
+    }
+    this.picker.select(mapId);
+    this.resetRun(mapId);
+  }
+
+  private hideStart(): void {
+    this.picker.setVisible(false);
+    this.boardButton.setVisible(false);
+  }
+
   private openBoard(): void {
     this.setPhase('menu');
-    this.boardButton.setVisible(false);
+    this.hideStart();
     this.hud.hideOverlay();
     const data: BoardData = { mapId: this.run.map.id, ownId: null };
     this.scene.launch('board', data);
@@ -137,18 +156,30 @@ export class PlayScene extends Phaser.Scene {
     this.beginRound();
   }
 
-  /** Called for the first click, and by the other scenes for "Play again". */
-  startRun(): void {
-    this.resetRun();
-    this.boardButton.setVisible(false);
+  /** Called for the first click, and by the other scenes. Keeps the current map unless told otherwise. */
+  startRun(mapId?: string): void {
+    this.resetRun(mapId);
+    this.hideStart();
     this.input.setDefaultCursor('crosshair');
     this.pointer.begin();
     this.beginRound();
   }
 
-  /** Replace all state that belongs to a run. */
-  private resetRun(): void {
-    this.run = createRun(this.run.map);
+  /** For the tuning panel. The run becomes a practice run, which is never saved. */
+  restartRound(): void {
+    if (this.phase !== 'playing' && this.phase !== 'transition') return;
+    restartRound(this.run);
+    this.pointer.begin();
+    this.beginRound();
+  }
+
+  /** Replace all state that belongs to a run, and the drawn map if it is another one. */
+  private resetRun(mapId = this.run.map.id): void {
+    if (mapId !== this.run.map.id) {
+      this.world.destroy();
+      this.world = new WorldView(this, getMap(mapId));
+    }
+    this.run = createRun(getMap(mapId));
     this.hasMoved = false;
     this.hasShot = false;
     this.prepareRound();

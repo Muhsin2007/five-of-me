@@ -1,13 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clickButton, loseRun, open, texts, toPage, waitForScenes, watchErrors } from './game';
+import { clickButton, loseRun, open, startByClick, texts, toPage, waitForScenes, watchErrors } from './game';
 
 test.describe.configure({ timeout: 120_000 });
-
-async function startByClick(page: Page): Promise<void> {
-  const at = await toPage(page, { x: 800, y: 300 });
-  await page.mouse.click(at.x, at.y);
-  await expect.poll(() => page.evaluate(() => window.__fiveOfMe!.run.sim.tick)).toBeGreaterThan(0);
-}
 
 async function typeNick(page: Page, nick: string): Promise<void> {
   for (const char of nick) await clickButton(page, char);
@@ -124,7 +118,7 @@ test('demo runs are labelled, not numbered, and replay to the result on the boar
   await waitForScenes(page, ['play', 'board']);
   // Nobody has played today, so the board opens on "All time".
   const board = await texts(page);
-  expect(board.filter((text) => text === 'DEMO')).toHaveLength(10);
+  expect(board.filter((text) => text === 'DEMO')).toHaveLength(5);
   expect(board.filter((text) => text.startsWith('#'))).toEqual([]);
 
   const first = await page.evaluate(() => {

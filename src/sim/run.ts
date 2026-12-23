@@ -1,5 +1,5 @@
 import type { MapData } from '../maps/types';
-import { SIM } from '../config';
+import { SIM, isTuned } from '../config';
 import { createState, step } from './sim';
 import type { Input, SimState } from './types';
 
@@ -21,12 +21,14 @@ export interface RunState {
   bestKills: number;
   /** Most capture ticks reached in one round of this run. */
   bestCapture: number;
+  /** Played with changed numbers, or with a repeated round. Stays true, and the run is never saved. */
+  practice: boolean;
 }
 
 export function createRun(map: MapData): RunState {
   return {
     map, recordings: [], current: [], sim: createState(map, 1), round: 1, finished: false,
-    bestKills: 0, bestCapture: 0,
+    bestKills: 0, bestCapture: 0, practice: isTuned(),
   };
 }
 
@@ -42,6 +44,7 @@ export function isLiveAlive(run: RunState): boolean {
 /** Advance the round by one tick. The live input is recorded while the player lives. */
 export function stepRun(run: RunState, live: Input): void {
   if (run.sim.outcome !== 'running') return;
+  if (isTuned()) run.practice = true;
   const tick = run.sim.tick;
   const inputs: (Input | null)[] = run.recordings.map((r) => r[tick] ?? null);
   if (isLiveAlive(run)) {
@@ -62,5 +65,13 @@ export function nextRound(run: RunState): void {
   run.recordings.push(run.current);
   run.current = [];
   run.round += 1;
+  run.sim = createState(run.map, run.round);
+}
+
+/** Play the current round again. The rules do not allow this, so it is for practice only. */
+export function restartRound(run: RunState): void {
+  if (run.finished) throw new Error('The run is over');
+  run.practice = true;
+  run.current = [];
   run.sim = createState(run.map, run.round);
 }

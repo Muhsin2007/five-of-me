@@ -20,6 +20,8 @@ declare global {
       readonly buttons: Record<string, { x: number; y: number }>;
       /** Visible texts of the topmost scene. */
       readonly texts: string[];
+      /** Number of objects in the play scene. It must not grow. */
+      readonly objects: number;
     };
   }
 }
@@ -49,6 +51,9 @@ const game = new Phaser.Game({
 });
 
 if (import.meta.env.DEV) {
+  // Imported only here, so that the panel is not part of the production build.
+  void import('./dev/TuningPanel').then(({ TuningPanel }) => new TuningPanel(() => play.restartRound()));
+
   const active = (): Phaser.Scene[] => game.scene.getScenes(true);
   const visible = (scene: Phaser.Scene | undefined): Phaser.GameObjects.GameObject[] =>
     (scene?.children.list ?? []).filter((o) => (o as Phaser.GameObjects.Rectangle).visible);
@@ -75,6 +80,9 @@ if (import.meta.env.DEV) {
         .filter((o): o is Phaser.GameObjects.Text => o.type === 'Text')
         .map((o) => o.text)
         .filter((text) => text !== '');
+    },
+    get objects() {
+      return play.children.list.length;
     },
   };
 }

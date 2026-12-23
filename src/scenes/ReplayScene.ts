@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { decodeRun, resultOf, verifyRun } from '../board/record';
 import { describeResult } from '../board/text';
-import { FLOW } from '../config';
+import { FLOW, isTuned } from '../config';
 import { getMap } from '../maps';
 import { Effects } from '../render/Effects';
 import { Hud } from '../render/Hud';
@@ -67,11 +67,13 @@ export class ReplayScene extends Phaser.Scene {
       label(this, map.width / 2 + 20, 868, 30, 'click to skip', '#c4cbdb', 0).setDepth(DEPTH.hud);
     } catch (error) {
       console.warn('The recording cannot be played.', error);
-      this.hud.showOverlay('This recording is damaged', 'Click to go back', 0.8);
+      this.refuse('This recording is damaged');
     }
   }
 
   override update(time: number): void {
+    // The recorded inputs only fit the shipped numbers.
+    if (this.run && isTuned()) this.refuse('This recording is damaged');
     const { run } = this;
     if (!run) return;
     const delta = this.lastTime === null ? 0 : Math.min(Math.max(time - this.lastTime, 0), FLOW.maxFrameMs);
@@ -98,6 +100,12 @@ export class ReplayScene extends Phaser.Scene {
       this.effects.add(run.sim.events);
     }
     if (run.finished) this.hud.showOverlay(describeResult(resultOf(run), run.map.guards.length), '', 0.5);
+  }
+
+  /** Shows why there is no replay. Changed numbers explain it better than the recording does. */
+  private refuse(reason: string): void {
+    this.run = null;
+    this.hud.showOverlay(isTuned() ? 'Replays need the default values' : reason, 'Click to go back', 0.8);
   }
 
   private onClick(): void {

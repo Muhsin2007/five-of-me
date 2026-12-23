@@ -7,9 +7,9 @@ import { COLOR, DEPTH, FONT, memberColor } from './palette';
 import type { Pose, Poses } from './poses';
 
 const CONE_RAYS = 40;
-const CONE_HALF_ANGLE = Math.acos(SIM.guardConeCos);
 const RING_START = -Math.PI / 2;
-const GUARD_SIZE = SIM.guardRadius + 6;
+/** Read every time: the tuning panel can change the numbers. */
+const guardSize = (): number => SIM.guardRadius + 6;
 const GRID_STEP = 100;
 
 /** Where the live player aims, or null when there is nothing to show. */
@@ -21,14 +21,18 @@ export interface Aim {
 
 /** Draws the map, the site and the units. */
 export class WorldView {
+  private readonly floor: Phaser.GameObjects.Graphics;
+  private readonly walls: Phaser.GameObjects.Graphics;
   private readonly ground: Phaser.GameObjects.Graphics;
   private readonly units: Phaser.GameObjects.Graphics;
   private readonly numbers: Phaser.GameObjects.Text[] = [];
 
   constructor(scene: Phaser.Scene, private readonly map: MapData) {
-    drawFloor(scene.add.graphics().setDepth(DEPTH.floor), map);
+    this.floor = scene.add.graphics().setDepth(DEPTH.floor);
+    drawFloor(this.floor, map);
     // Above the cones, which may bleed slightly over a corner between two rays.
-    drawWalls(scene.add.graphics().setDepth(DEPTH.walls), map);
+    this.walls = scene.add.graphics().setDepth(DEPTH.walls);
+    drawWalls(this.walls, map);
     this.ground = scene.add.graphics().setDepth(DEPTH.ground);
     this.units = scene.add.graphics().setDepth(DEPTH.units);
     for (let i = 0; i < SIM.maxMembers; i++) {
@@ -36,6 +40,10 @@ export class WorldView {
       const text = scene.add.text(0, 0, String(i + 1), style);
       this.numbers.push(text.setOrigin(0.5).setDepth(DEPTH.numbers).setVisible(false));
     }
+  }
+
+  destroy(): void {
+    for (const part of [this.floor, this.walls, this.ground, this.units, ...this.numbers]) part.destroy();
   }
 
   /** `live` is the index of the player. */
@@ -61,12 +69,13 @@ export class WorldView {
   /** The seen area: a fan of rays, each cut off by the first wall it meets. */
   private drawCone(p: Pose, locked: boolean): void {
     const g = this.ground;
-    const from = Math.atan2(p.dirY, p.dirX) - CONE_HALF_ANGLE;
+    const halfAngle = Math.acos(SIM.guardConeCos);
+    const from = Math.atan2(p.dirY, p.dirX) - halfAngle;
     g.fillStyle(COLOR.danger, locked ? 0.24 : 0.13);
     g.beginPath();
     g.moveTo(p.x, p.y);
     for (let i = 0; i < CONE_RAYS; i++) {
-      const angle = from + (2 * CONE_HALF_ANGLE * i) / (CONE_RAYS - 1);
+      const angle = from + (2 * halfAngle * i) / (CONE_RAYS - 1);
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
       const reach = rayWalls(p.x, p.y, dx, dy, this.map.walls, SIM.guardVisionRange);
@@ -122,14 +131,15 @@ export class WorldView {
 
   private drawGuard(p: Pose, alive: boolean, locked: boolean): void {
     if (!alive) {
-      diamond(this.ground.lineStyle(3, COLOR.danger, 0.35), p, GUARD_SIZE);
+      diamond(this.ground.lineStyle(3, COLOR.danger, 0.35), p, guardSize());
       this.ground.strokePath();
       return;
     }
     const g = this.units;
-    const tip = GUARD_SIZE + 12;
+    const size = guardSize();
+    const tip = size + 12;
     g.lineStyle(6, COLOR.danger, 1).lineBetween(p.x, p.y, p.x + p.dirX * tip, p.y + p.dirY * tip);
-    diamond(g.fillStyle(COLOR.danger, 1).lineStyle(4, COLOR.white, 1), p, GUARD_SIZE);
+    diamond(g.fillStyle(COLOR.danger, 1).lineStyle(4, COLOR.white, 1), p, size);
     g.fillPath();
     if (locked) g.strokePath();
   }
@@ -186,7 +196,7 @@ function drawFloor(g: Phaser.GameObjects.Graphics, map: MapData): void {
   for (let y = GRID_STEP; y < map.height; y += GRID_STEP) g.lineBetween(0, y, map.width, y);
 }
 
-function drawWalls(g: Phaser.GameObjects.Graphics, map: MapData): void {
+export function drawWalls(g: Phaser.GameObjects.Graphics, map: MapData): void {
   g.fillStyle(COLOR.wall, 1);
   for (const w of map.walls) g.fillRect(w.x, w.y, w.w, w.h);
 }

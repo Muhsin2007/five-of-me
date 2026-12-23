@@ -35,6 +35,13 @@ export async function moveTo(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.move(at.x, at.y);
 }
 
+/** Starts the selected map with a click beside the buttons. */
+export async function startByClick(page: Page): Promise<void> {
+  const at = await toPage(page, { x: 800, y: 300 });
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => page.evaluate(() => window.__fiveOfMe!.run.sim.tick)).toBeGreaterThan(0);
+}
+
 /** Clicks a button of the topmost screen once it is there. */
 export async function clickButton(page: Page, name: string): Promise<void> {
   await expect.poll(() => page.evaluate((n) => n in window.__fiveOfMe!.buttons, name), { message: name }).toBe(true);
@@ -51,12 +58,23 @@ export function texts(page: Page): Promise<string[]> {
 }
 
 /**
- * Loses a whole run quickly: every member walks into the sight of the first
- * guard. The run must have been started already. Ends on the results screen.
+ * Places in the sight of a guard, where all five members die quickly. Guards
+ * walk, so a place must work for every delay at the start, not just for one.
+ */
+const DANGER: Record<string, { x: number; y: number }> = {
+  'three-lanes': { x: 700, y: 550 },
+  crossfire: { x: 450, y: 300 },
+  timing: { x: 700, y: 650 },
+};
+
+/**
+ * Loses a whole run quickly: every member walks into the sight of a guard. The
+ * run must have been started already. Ends on the results screen.
  */
 export async function loseRun(page: Page): Promise<void> {
-  await moveTo(page, 590, 320);
-  await moveTo(page, 600, 330);
+  const { x, y } = DANGER[await page.evaluate(() => window.__fiveOfMe!.run.map.id)]!;
+  await moveTo(page, x - 10, y - 10);
+  await moveTo(page, x, y);
   await expect.poll(() => page.evaluate(() => window.__fiveOfMe!.run.finished), { timeout: 60_000 }).toBe(true);
   await waitForScenes(page, ['play', 'results']);
 }

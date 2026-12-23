@@ -54,6 +54,13 @@ export const FLOW = {
   maxFrameMs: 100,
 } as const;
 
+const SHIPPED = [SIM, FLOW].flatMap((group) => Object.entries(group).map(([key, value]) => ({ group, key, value })));
+
+/** True while a number differs from the shipped one. Only the tuning panel of development builds does that. */
+export function isTuned(): boolean {
+  return SHIPPED.some(({ group, key, value }) => (group as Record<string, number>)[key] !== value);
+}
+
 /** Areas of the screen that the timer and the counters need. No wall may be under them. */
 export const HUD = {
   timer: { x: 690, y: 6, w: 220, h: 84 },

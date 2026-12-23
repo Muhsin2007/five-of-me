@@ -5,10 +5,12 @@ import { placeAmong, playedOn } from '../board/ranking';
 import { recordRun, verifyRun } from '../board/record';
 import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
+import { isTuned } from '../config';
 import { Button } from '../render/Button';
 import { fitText } from '../render/fit';
 import { label } from '../render/label';
 import { COLOR } from '../render/palette';
+import type { RunState } from '../sim/run';
 import { ClickLock } from './ClickLock';
 import type { BoardData, ResultsData } from './navigation';
 import type { PlayScene } from './PlayScene';
@@ -41,7 +43,7 @@ export class ResultsScene extends Phaser.Scene {
       verified = verifyRun(recordRun(run, { createdAt: Date.now(), source: 'player' }));
     } catch (error) {
       console.warn('The run did not pass verification.', error);
-      this.showRejected(run.map.id);
+      this.showRejected(run);
       return;
     }
     this.showResult(verified, run.map.guards.length);
@@ -97,9 +99,11 @@ export class ResultsScene extends Phaser.Scene {
     return this.nick !== '' && !isBlockedNick(this.nick);
   }
 
-  private showRejected(mapId: string): void {
+  private showRejected(run: RunState): void {
+    const mapId = run.map.id;
     const middle = this.scale.width / 2;
-    label(this, middle, 360, 52, 'This run could not be verified, so it was not saved.').setName('message');
+    const text = run.practice ? 'This was a practice run, so it was not saved.' : 'This run could not be verified, so it was not saved.';
+    label(this, middle, 360, 52, text).setName('message');
     const ready = this.lock.isOpen;
     new Button(this, middle - 180, 520, 300, 84, 'Leaderboard', () => this.openBoard({ mapId, ownId: null }), { ready });
     new Button(this, middle + 180, 520, 300, 84, 'Play again', () => this.playAgain(), {
@@ -125,6 +129,10 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   private save(run: Run, nick: string): void {
+    if (isTuned()) {
+      this.message.setText('Reset the tuning values first');
+      return;
+    }
     // The board verifies the run once more before it keeps it.
     const { run: saved } = this.board.add({ ...run, nick });
     this.openBoard({ mapId: saved.mapId, ownId: saved.id });

@@ -69,7 +69,7 @@ export class Hud {
   }
 
   showStart(): void {
-    this.showOverlay('Click to start', 'Take the circle in 12 seconds', 0.35);
+    this.showOverlay('Click to start', 'Take the circle in 12 seconds', 0.55, 230);
   }
 
   showNextRound(round: number): void {
@@ -82,9 +82,10 @@ export class Hud {
     this.subtitle.setVisible(false);
   }
 
-  showOverlay(title: string, subtitle: string, shade: number): void {
+  /** `y` is the middle of the title. */
+  showOverlay(title: string, subtitle: string, shade: number, y = this.height / 2 - 34): void {
     this.shade.clear().fillStyle(COLOR.shade, shade).fillRect(0, 0, this.width, this.height);
-    this.title.setText(title).setVisible(true);
-    this.subtitle.setText(subtitle).setVisible(subtitle !== '');
+    this.title.setText(title).setY(y).setVisible(true);
+    this.subtitle.setText(subtitle).setY(y + 96).setVisible(subtitle !== '');
   }
 }
