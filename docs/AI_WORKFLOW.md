@@ -21,6 +21,8 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | M3: code review of the maps, picker and tuning panel | Claude Code subagent (`reviewer`) | Found no way to save a run with changed values, and showed that two new tests checked less than they claimed | Changing a value during a replay could stop the game, Save did nothing while values were changed, and the panel kept the keyboard after a click on the game. All fixed, with browser tests |
 | 2026-12-23 | Statistics per map (`src/board/stats.ts`, `tests/stats.test.ts`) | Junie | Pure functions with tests, now shown on the Admin screen | Nothing had to be changed after the review by Claude Code |
 | 2026-12-23 | M4, first part: intro, menu, pause, sound and music, screens after a run, champion outlines, Admin screen, offline use, tests | Claude Code (lead, in the Claude desktop app) | The rules of the simulation did not change, so old runs and demo runs stay valid. Sounds and music are synthesised from numbers | The pause button kept its hover colour after a pause. The line with the champion cut off the time and kept the nick; now it is the other way round. Several new tests were wrong at first, not the game, and were corrected without checking less |
+| 2026-12-23 | M4, second part: settings module and idle timer with unit tests, settings screen, return to the menu when nobody plays, browser tests | Claude Code (lead, in the Claude desktop app) | The settings and the timer are small modules without Phaser or a clock, so every rule has a unit test. The browser tests wait the real 10, 15 and 60 seconds | Older browser tests leave the mouse still for longer than the game now allows. They got a visitor who counts as present; only the idle tests let that visitor walk away |
+
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
   distraction would last only as long as the aiming time.
@@ -80,8 +82,15 @@ An honest record of which tool did what. Tools are logged only when they were re
   round is repeated from the panel. A practice run is never saved, also after "Reset to defaults".
 
 ## Decisions made during M4
-- This part is not finished: the settings screen and the idle reset wait for two modules that are
-  prepared as tasks for Junie (`src/settings/settings.ts` and `src/booth/idle.ts`).
+- `src/settings/settings.ts` and `src/booth/idle.ts` were planned as tasks for Junie. No work by Junie
+  on them reached the project, so the person asked Claude Code to write them. Junie has no part in them.
+- After 10 s without input every screen after a run, the leaderboard, the maps, the settings and the
+  pause menu return to the main menu, and a round after 15 s. The replay of a win is never cut off.
+  Added beyond the task: the Admin screen closes after 60 s, and a main menu left alone for 60 s
+  selects the default map again. An idle reset saves nothing, also not a run that was just finished.
+- Only a real movement of the mouse counts as input. Browsers also report a move when the page changes
+  under a resting mouse.
+- Fullscreen is not stored, because browsers allow it only after a click.
 - A lost run is saved under the default nick when the player leaves the first screen after it, just
   as Skip does. A run left through the pause menu is never saved.
 - The champion is simulated in a world of its own. A test plays the same inputs with and without it
@@ -92,8 +101,10 @@ An honest record of which tool did what. Tools are logged only when they were re
   skipped there, with that reason, and sound in Safari has not been tested at all.
 - The first full browser run gave 104 passed and 4 failed. Two failures were the missing Web Audio,
   two were tests that measured a busy browser too strictly or from outside the page. The tests were
-  corrected, and the files concerned passed in all three browsers. The full run has to be repeated
-  when the settings and the idle reset are in.
+  corrected, and the files concerned passed in all three browsers. A second full run was stopped
+  after 67 passed and 2 failed tests. Both failures were mistakes in the tests: they measured from a
+  later moment than the game does. No complete green run exists for the state at the end of M4; the
+  full run is repeated with the artwork of M5.
 - 50 runs in a row, 10 of them abandoned, left the number of objects unchanged. In Chromium the
   memory grew from 9.5 to 10.1 MB, which includes the 40 runs that were saved.
 - The offline test uses a production build and plays a run after the server has been stopped. It

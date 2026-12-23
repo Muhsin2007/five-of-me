@@ -198,11 +198,13 @@ test('leftover clicks and double clicks do not reach the next screen', async ({ 
       draw.apply(this, args);
     };
     const seen = window as unknown as { early?: number };
-    const click = (): void => {
+    /** Not after the first 300 ms, looked at right before pressing: moving the mouse may take a while. */
+    const click = (since: number): void => {
       const canvas = document.querySelector('canvas')!;
       const box = canvas.getBoundingClientRect();
       const at = { clientX: box.x + (1000 / 1600) * box.width, clientY: box.y + (580 / 900) * box.height };
       for (const [type, buttons] of [['mousemove', 0], ['mousedown', 1], ['mouseup', 0]] as const) {
+        if (type === 'mousedown' && performance.now() - since > 300) return;
         canvas.dispatchEvent(new MouseEvent(type, { ...at, button: 0, buttons, bubbles: true, cancelable: true }));
       }
       seen.early = (seen.early ?? 0) + 1;
@@ -210,7 +212,7 @@ test('leftover clicks and double clicks do not reach the next screen', async ({ 
     // Clicks on every frame of the first 300 ms, inside the page: a test that clicks from outside may be late.
     const clickOn = (since: number): void => {
       if (performance.now() - since > 300) return;
-      click();
+      click(since);
       requestAnimationFrame(() => clickOn(since));
     };
     const watch = (): void => {
@@ -221,7 +223,8 @@ test('leftover clicks and double clicks do not reach the next screen', async ({ 
       // The first picture was just drawn. Now the page hangs for longer than the pause for clicks.
       const end = performance.now() + 600;
       while (performance.now() < end);
-      requestAnimationFrame(() => clickOn(performance.now()));
+      // Counted from the start of the frame, as the game does: drawing it may take a while on a busy computer.
+      requestAnimationFrame((frameStart) => clickOn(frameStart));
     };
     watch();
   });

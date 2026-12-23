@@ -151,9 +151,11 @@ Work on one milestone at a time. At the end of each: run the checks, commit loca
 
 **M4. Menus, sound, pause and booth behaviour.** Intro and main menu, pause, settings, synthesised sound and music, the winning round with trails, Beat the champion, idle resets, admin screen, PWA. The simulation, the maps and `SIM` stay as they are.
 
-**M5. New artwork, new enemies and levels.** A new look for units, walls, floor and menus, more kinds of guards, and a level screen in the menu.
+**M5. New artwork, new enemies and nine levels.** The pictures from `art/` for units, walls, floor and menus. Four kinds of guards: Sentry, Shield, Sniper and Scout. Nine levels, one of them with two sites, played in order (Challenge) or freely (Free Play), with progress kept on the device. New demo runs and a new `SIM.version` at the end.
 
-**M6. Submission.** README, MIT licence, GitHub Pages build with the correct base path, docs, a 3-minute video script, and a draft of the Devpost text.
+**M6. Replay value.** Stars, titles, a friend challenge and more reasons to play again. Details follow when M5 is accepted.
+
+**M7. Submission.** README, MIT licence, GitHub Pages build with the correct base path, docs, a 3-minute video script, and a draft of the Devpost text.
 
 If time runs short, cut in this order: Beat the champion, third map, developer panel. Never cut determinism tests, clean resets, the leaderboard or the final replay.
 

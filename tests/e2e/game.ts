@@ -20,7 +20,8 @@ export async function open(page: Page): Promise<void> {
 }
 
 export async function skipIntro(page: Page): Promise<void> {
-  await expect.poll(() => scenes(page), { timeout: 15_000 }).toEqual(['play', 'intro']);
+  // A busy browser may answer so late that the intro has already ended by itself.
+  await expect.poll(async () => (await scenes(page))?.at(-1), { timeout: 30_000 }).toMatch(/^(intro|menu)$/);
   const at = await toPage(page, { x: 60, y: 60 });
   // The first click may land before the intro listens.
   await expect(async () => {
@@ -44,10 +45,11 @@ export async function stayAwake(page: Page): Promise<void> {
 /** The visitor walks away now. */
 export async function walkAway(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const own = window as unknown as { awake?: number | undefined };
+    const own = window as unknown as { awake?: number | undefined; leftAt?: number };
     clearInterval(own.awake);
     own.awake = undefined;
     window.__fiveOfMe!.touch();
+    own.leftAt = performance.now();
   });
 }
 

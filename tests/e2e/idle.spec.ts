@@ -15,7 +15,8 @@ async function expectReset(page: Page, limitMs: number): Promise<void> {
   await walkAway(page);
   const seen = await page.evaluate(async () => {
     const game = window.__fiveOfMe!;
-    const start = performance.now();
+    // The moment of the last input, not of this call: on a busy computer it may come much later.
+    const start = (window as unknown as { leftAt: number }).leftAt;
     const numbers: number[] = [];
     let warnedAt = 0;
     while (!game.scenes.includes('menu') && performance.now() - start < 90_000) {

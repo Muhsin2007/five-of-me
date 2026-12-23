@@ -8,7 +8,7 @@ If this file and a general instruction disagree, this file and the brief win.
 - Code, comments, UI text, README and docs are in English.
 
 ## Way of working
-- One milestone at a time (M1 to M6 in the brief). At the end: run all checks, commit locally, say in
+- One milestone at a time (M1 to M7 in the brief). At the end: run all checks, commit locally, say in
   Russian what to try and what is uncertain, remind about a WebStorm screenshot, suggest one task for
   Junie, then stop and wait.
 - Small local commits are fine. Create a remote, push, publish or deploy only when the user says so.
