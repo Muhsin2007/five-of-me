@@ -19,6 +19,8 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | M3: map validator, maps Crossfire and Timing, new Three Lanes layout, bot routes, balance numbers | Claude Code (lead, in the Claude desktop app) | A script tried many layouts with the bots, and the validator refused the broken ones | At first bots got stuck at walls, which made the maps look harder than they are. Fixed reaction times made win rates jump between settings. Both fixed before the final numbers |
 | 2026-12-23 | M3: map picker, leaderboard per map, tuning panel, demo runs, winning runs, tests | Claude Code (lead, in the Claude desktop app) | The browser tests play, save and find a run on every map | The browser tests failed twice because of the tests themselves: one clicked the map that was already selected, which starts the game, and one losing spot on Timing was only deadly for some start delays. Both corrected without checking less |
 | 2026-12-23 | M3: code review of the maps, picker and tuning panel | Claude Code subagent (`reviewer`) | Found no way to save a run with changed values, and showed that two new tests checked less than they claimed | Changing a value during a replay could stop the game, Save did nothing while values were changed, and the panel kept the keyboard after a click on the game. All fixed, with browser tests |
+| 2026-12-23 | Statistics per map (`src/board/stats.ts`, `tests/stats.test.ts`) | Junie | Pure functions with tests, now shown on the Admin screen | Nothing had to be changed after the review by Claude Code |
+| 2026-12-23 | M4, first part: intro, menu, pause, sound and music, screens after a run, champion outlines, Admin screen, offline use, tests | Claude Code (lead, in the Claude desktop app) | The rules of the simulation did not change, so old runs and demo runs stay valid. Sounds and music are synthesised from numbers | The pause button kept its hover colour after a pause. The line with the champion cut off the time and kept the nick; now it is the other way round. Several new tests were wrong at first, not the game, and were corrected without checking less |
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
   distraction would last only as long as the aiming time.
@@ -76,3 +78,25 @@ An honest record of which tool did what. Tools are logged only when they were re
   checks that the panel and the test hook are not in it.
 - A run becomes a practice run when a number differs from the shipped one for even one tick, or when a
   round is repeated from the panel. A practice run is never saved, also after "Reset to defaults".
+
+## Decisions made during M4
+- This part is not finished: the settings screen and the idle reset wait for two modules that are
+  prepared as tasks for Junie (`src/settings/settings.ts` and `src/booth/idle.ts`).
+- A lost run is saved under the default nick when the player leaves the first screen after it, just
+  as Skip does. A run left through the pause menu is never saved.
+- The champion is simulated in a world of its own. A test plays the same inputs with and without it
+  and compares the hashes of the state.
+- The sound was measured, not judged by ear: with all sounds at once and full volume the peak was
+  0.61 in Chromium, where 1 would clip. Whether it sounds good is for a person to decide.
+- The WebKit that Playwright offers for Windows has no Web Audio. Two sound tests are therefore
+  skipped there, with that reason, and sound in Safari has not been tested at all.
+- The first full browser run gave 104 passed and 4 failed. Two failures were the missing Web Audio,
+  two were tests that measured a busy browser too strictly or from outside the page. The tests were
+  corrected, and the files concerned passed in all three browsers. The full run has to be repeated
+  when the settings and the idle reset are in.
+- 50 runs in a row, 10 of them abandoned, left the number of objects unchanged. In Chromium the
+  memory grew from 9.5 to 10.1 MB, which includes the 40 runs that were saved.
+- The offline test uses a production build and plays a run after the server has been stopped. It
+  also checks that a new version replaces the old one at the next visit.
+- Places for the artwork of M5 are marked `ARTWORK (M5)`: `src/render/World.ts`,
+  `src/render/TitleArt.ts` and the background in `src/scenes/MenuScene.ts`.
