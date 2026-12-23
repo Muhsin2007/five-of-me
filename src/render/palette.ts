@@ -1,0 +1,33 @@
+/** Colours and type shared by everything that draws. */
+
+export const COLOR = {
+  floor: 0x14171f,
+  grid: 0x1c202b,
+  wall: 0xaeb6c6,
+  shade: 0x05070c,
+  white: 0xffffff,
+  /** Reserved for guards and what they are about to do. */
+  danger: 0xff2e3f,
+} as const;
+
+/** One colour per member, by index. None of them may be close to `danger`. */
+const MEMBER_COLORS = [0x38b6ff, 0xffe14a, 0x3ddc84, 0xb98aff, 0xff9f2e] as const;
+
+export function memberColor(index: number): number {
+  return MEMBER_COLORS[index % MEMBER_COLORS.length]!;
+}
+
+export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+/** Drawing order of the layers. */
+export const DEPTH = {
+  floor: 0,
+  ground: 1,
+  walls: 2,
+  units: 3,
+  numbers: 4,
+  effects: 5,
+  hud: 6,
+  overlay: 7,
+  overlayText: 8,
+} as const;
