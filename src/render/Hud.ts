@@ -75,22 +75,13 @@ export class Hud {
     this.showOverlay(`ROUND ${round}`, `now there are ${round} of you`, 0.45);
   }
 
-  showResult(run: RunState): void {
-    const { sim } = run;
-    const seconds = (sim.tick / SIM.tickRate).toFixed(2);
-    const title = sim.outcome === 'won'
-      ? `${sim.members.length} of me - ${seconds} s`
-      : `The site held. Kills ${sim.kills}/${sim.guards.length}`;
-    this.showOverlay(title, 'Click to play again', 0.65);
-  }
-
   hideOverlay(): void {
     this.shade.clear();
     this.title.setVisible(false);
     this.subtitle.setVisible(false);
   }
 
-  private showOverlay(title: string, subtitle: string, shade: number): void {
+  showOverlay(title: string, subtitle: string, shade: number): void {
     this.shade.clear().fillStyle(COLOR.shade, shade).fillRect(0, 0, this.width, this.height);
     this.title.setText(title).setVisible(true);
     this.subtitle.setText(subtitle).setVisible(subtitle !== '');

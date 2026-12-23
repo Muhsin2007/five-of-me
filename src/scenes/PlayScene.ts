@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { FLOW } from '../config';
 import { getMap } from '../maps';
+import { Button } from '../render/Button';
 import { Effects } from '../render/Effects';
 import { Hud } from '../render/Hud';
 import { Poses } from '../render/poses';
@@ -8,13 +9,12 @@ import { WorldView, type Aim } from '../render/WorldView';
 import { createRun, isLiveAlive, liveIndex, nextRound, stepRun } from '../sim/run';
 import type { RunState } from '../sim/run';
 import { FixedClock } from './clock';
+import type { BoardData, ResultsData } from './navigation';
 import { PointerInput } from './PointerInput';
 
-/** ready: before the first click. over: the run has ended and waits for a click. */
-type Phase = 'ready' | 'playing' | 'transition' | 'over';
+/** ready: before the first click. menu: another scene is on top and has the pointer. */
+type Phase = 'ready' | 'playing' | 'transition' | 'menu';
 
-/** Clicks this soon after the end of a run are leftovers from the fight. */
-const RESULT_LOCK_MS = 400;
 /** The first prompt stays until the player has clearly walked, not just twitched. */
 const MOVED_DISTANCE = 30;
 
@@ -41,6 +41,7 @@ export class PlayScene extends Phaser.Scene {
   private world!: WorldView;
   private effects!: Effects;
   private hud!: Hud;
+  private boardButton!: Button;
 
   constructor() {
     super('play');
@@ -52,7 +53,7 @@ export class PlayScene extends Phaser.Scene {
     this.effects = new Effects(this);
     this.hud = new Hud(this, map.width, map.height);
     this.pointer = new PointerInput(this.input, map);
-    this.input.setDefaultCursor('crosshair');
+    this.boardButton = new Button(this, map.width / 2, 700, 340, 80, 'Leaderboard', () => this.openBoard());
     this.input.on('pointerdown', this.onPointerDown, this);
     // The black bars beside the picture start and restart the game too.
     this.input.on('pointerdownoutside', this.onPointerDown, this);
@@ -113,12 +114,22 @@ export class PlayScene extends Phaser.Scene {
 
   private endRound(): void {
     if (this.run.finished) {
-      this.setPhase('over');
-      this.hud.showResult(this.run);
+      this.setPhase('menu');
+      this.input.setDefaultCursor('default');
+      const data: ResultsData = { run: this.run };
+      this.scene.launch('results', data);
     } else {
       this.setPhase('transition');
       this.hud.showNextRound(this.run.round + 1);
     }
+  }
+
+  private openBoard(): void {
+    this.setPhase('menu');
+    this.boardButton.setVisible(false);
+    this.hud.hideOverlay();
+    const data: BoardData = { mapId: this.run.map.id, ownId: null };
+    this.scene.launch('board', data);
   }
 
   private startNextRound(): void {
@@ -126,8 +137,11 @@ export class PlayScene extends Phaser.Scene {
     this.beginRound();
   }
 
-  private startRun(): void {
+  /** Called for the first click, and by the other scenes for "Play again". */
+  startRun(): void {
     this.resetRun();
+    this.boardButton.setVisible(false);
+    this.input.setDefaultCursor('crosshair');
     this.pointer.begin();
     this.beginRound();
   }
@@ -186,14 +200,15 @@ export class PlayScene extends Phaser.Scene {
     this.cameras.main.shake(140, 0.004);
   }
 
-  private onPointerDown(pointer: Phaser.Input.Pointer): void {
-    if (!pointer.leftButtonDown()) return;
-    const ready = this.phase === 'ready';
-    if (ready || (this.phase === 'over' && this.phaseMs >= RESULT_LOCK_MS)) this.startRun();
+  private onPointerDown(pointer: Phaser.Input.Pointer, over?: unknown): void {
+    // Phaser passes a list of objects, or the DOM element for a click on the bars.
+    const onButton = Array.isArray(over) && over.length > 0;
+    if (this.phase === 'ready' && pointer.leftButtonDown() && !onButton) this.startRun();
   }
 
   private onRestartKey(event: KeyboardEvent): void {
-    if (!event.repeat && !event.ctrlKey && !event.metaKey) this.startRun();
+    if (this.phase === 'menu' || event.repeat || event.ctrlKey || event.metaKey) return;
+    this.startRun();
   }
 
   private onHidden(): void {

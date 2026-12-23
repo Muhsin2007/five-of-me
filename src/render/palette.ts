@@ -6,6 +6,12 @@ export const COLOR = {
   wall: 0xaeb6c6,
   shade: 0x05070c,
   white: 0xffffff,
+  button: 0x2a3142,
+  buttonHover: 0x3d4760,
+  row: 0x1b202c,
+  /** The player's own row and the main button of a screen. */
+  own: 0x2f6f4f,
+  ownHover: 0x3c8c64,
   /** Reserved for guards and what they are about to do. */
   danger: 0xff2e3f,
 } as const;
