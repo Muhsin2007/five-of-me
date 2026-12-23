@@ -6,8 +6,10 @@ export default defineConfig({
   testDir: 'tests/e2e',
   // A run lasts about 20 seconds, so tests of one file are spread over the workers too.
   fullyParallel: true,
-  workers: 4,
-  timeout: 60_000,
+  // Firefox and WebKit draw in software here. A fourth worker overloads six cores, and then clocks go wrong.
+  workers: 3,
+  // Some tests play two whole runs at normal speed.
+  timeout: 90_000,
   reporter: 'list',
   use: { baseURL: `http://localhost:${PORT}` },
   webServer: {

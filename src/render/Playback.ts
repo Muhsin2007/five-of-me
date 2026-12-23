@@ -48,13 +48,14 @@ export class Playback {
     for (let i = 0; i < ticks && !run.finished; i++) {
       poses.remember(run.sim);
       stepRecorded(run, this.rounds.at(-1)!);
-      this.effects.add(run.sim.events);
+      this.world.add(run.sim.events);
+      this.effects.add(run.sim);
       this.trails?.add(run.sim);
       afterTick?.(run);
     }
     const alpha = run.finished ? 1 : this.clock.alpha;
     poses.blend(run.sim, alpha);
-    this.world.draw({ sim: run.sim, poses, live: liveIndex(run), aim: null });
+    this.world.draw({ sim: run.sim, poses, live: liveIndex(run), aim: null, delta });
     this.trails?.draw(run.sim);
     this.effects.draw(delta, run.sim, poses, alpha);
   }

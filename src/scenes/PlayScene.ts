@@ -209,7 +209,8 @@ export class PlayScene extends Phaser.Scene {
     const { sim, map } = this.run;
     const live = liveIndex(this.run);
     hearTick(this.run);
-    this.effects.add(sim.events);
+    this.world.add(sim.events);
+    this.effects.add(sim);
     for (const event of sim.events) {
       if (event.type === 'shot' && event.by === 'member' && event.index === live) this.hasShot = true;
       if (event.type === 'memberDied' && event.member === live) shake(this);
@@ -238,7 +239,7 @@ export class PlayScene extends Phaser.Scene {
     const steering = running && liveAlive && (phase === 'playing' || phase === 'resuming');
     const aim: Aim | null = steering ? this.pointer.read(self) : null;
     this.world.draw({
-      sim: run.sim, poses, live, aim,
+      sim: run.sim, poses, live, aim, delta,
       ghost: ghost && ghostPoses && !isTuned() ? { sim: ghost.run.sim, poses: ghostPoses } : null,
     });
     this.effects.draw(delta, run.sim, poses, alpha);

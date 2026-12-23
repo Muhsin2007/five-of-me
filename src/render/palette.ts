@@ -1,8 +1,8 @@
 /** Colours and type shared by everything that draws. */
 
 export const COLOR = {
-  floor: 0x14171f,
-  grid: 0x1c202b,
+  /** Of the small pictures of the maps. In the game the floor is a picture. */
+  floor: 0x1d2739,
   wall: 0xaeb6c6,
   shade: 0x05070c,
   white: 0xffffff,
@@ -25,17 +25,26 @@ export function memberColor(index: number): number {
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-/** Drawing order of the layers. Units walk in front of the timer, so nobody can disappear behind it. */
+/** Radius of the ring around every member. */
+export const MEMBER_RING = 31;
+
+/** Drawing order of the layers, from art/README.md. */
 export const DEPTH = {
+  /** Floor, site and the shadows of the walls. */
   floor: 0,
   ground: 1,
   /** The routes in a replay of a win. */
   trails: 1.5,
+  /** Above the cones, which may bleed slightly over a corner between two rays. */
   walls: 2,
-  hud: 3,
+  shadows: 3,
   units: 4,
-  numbers: 5,
-  effects: 6,
-  overlay: 7,
-  overlayText: 8,
+  /** Aiming lines, shots, pieces. */
+  effects: 5,
+  /** Capture ring, rings and badges of the members. */
+  marks: 6,
+  numbers: 6.5,
+  hud: 7,
+  overlay: 8,
+  overlayText: 9,
 } as const;

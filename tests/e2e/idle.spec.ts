@@ -6,6 +6,9 @@ import {
 
 test.describe.configure({ timeout: 120_000 });
 
+/** Each number stays for a second, which is also how rarely Playwright would look by itself. */
+const EVERY_NUMBER = { timeout: 10_000, intervals: [100] };
+
 /**
  * Leaves the present screen alone and measures inside the page what happens.
  * Ends on the main menu, with the run dropped and nothing saved.
@@ -112,11 +115,11 @@ test('any movement of the mouse takes the warning away', async ({ page }) => {
   await moveTo(page, 500, 500);
   await expect.poll(countdown).toBeNull();
   expect(await scenes(page)).toEqual(['play', 'board']);
-  await expect.poll(countdown, { timeout: 10_000 }).toBe(5);
+  await expect.poll(countdown, EVERY_NUMBER).toBe(5);
   await page.keyboard.press('a');
   await expect.poll(countdown).toBeNull();
   // The warning lies above the buttons, but does not block them.
-  await expect.poll(countdown, { timeout: 10_000 }).toBe(5);
+  await expect.poll(countdown, EVERY_NUMBER).toBe(5);
   await clickButton(page, 'Main menu');
   await waitForScenes(page, ['play', 'menu']);
 });

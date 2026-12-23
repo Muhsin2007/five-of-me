@@ -1,43 +1,69 @@
 import type Phaser from 'phaser';
-import { label } from './label';
-import { COLOR, memberColor } from './palette';
+import { settings } from '../settings';
+import { TITLE, portraitKey } from './art';
 
 /** Length of the intro in ms. */
 export const INTRO_MS = 2400;
 
-const FIGURES = 5;
-/** Seats of the five, from the middle outwards: the one who was there first stays in the middle. */
-const SEATS = [0, -1, 1, -2, 2] as const;
+/** Where the feet stand in a portrait, in pixels. */
+const FEET = { x: 247.5 / 512, y: 491 / 512 } as const;
+
+/** Where each of the five stands in the title picture, so that the portraits turn into it. */
+const SEATS = [
+  { x: 1097, y: 692, scale: 0.918 },
+  { x: 1318, y: 628, scale: 0.744 },
+  { x: 868, y: 628, scale: 0.743 },
+  { x: 1470, y: 577, scale: 0.634 },
+  { x: 712, y: 578, scale: 0.637 },
+] as const;
+/** From back to front. */
+const ORDER = [3, 4, 1, 2, 0] as const;
+const LOGO = { x: 300, y: 152, width: 430 } as const;
+
+/** When each part of the intro begins, and how long it takes, in ms. */
+const LEADER = { at: 0, for: 250 } as const;
+const COPY = { at: 400, step: 210, for: 380 } as const;
+const NAME = { at: 1450, for: 300 } as const;
+const PICTURE = { at: 1850, for: 400 } as const;
 
 /**
- * ARTWORK (M5): the five figures and the name. The intro plays it from 0 to
- * INTRO_MS, the menu shows its last picture, so one flows into the other.
+ * The title picture and the logo. The intro plays from 0 to INTRO_MS, the menu
+ * shows the last picture of it, so one flows into the other.
  */
 export class TitleArt {
-  private readonly figures: Phaser.GameObjects.Graphics;
-  private readonly name: Phaser.GameObjects.Text;
+  private readonly background: Phaser.GameObjects.Image;
+  private readonly logo: Phaser.GameObjects.Image;
+  private readonly portraits: { readonly index: number; readonly image: Phaser.GameObjects.Image }[];
 
-  constructor(scene: Phaser.Scene, private readonly middle: number, depth = 0) {
-    this.figures = scene.add.graphics().setDepth(depth);
-    this.name = label(scene, middle, 0, 124, 'FIVE OF ME').setDepth(depth);
+  /** The menu does without the portraits. */
+  constructor(scene: Phaser.Scene, depth = 0, withPortraits = false) {
+    this.portraits = (withPortraits ? ORDER : []).map((index) => ({
+      index, image: scene.add.image(0, 0, portraitKey(index)).setOrigin(FEET.x, FEET.y).setDepth(depth),
+    }));
+    this.background = scene.add.image(0, 0, TITLE.background).setOrigin(0).setDepth(depth)
+      .setDisplaySize(scene.scale.width, scene.scale.height);
+    this.logo = scene.add.image(LOGO.x, LOGO.y, TITLE.logo).setDepth(depth);
+    this.draw(INTRO_MS);
   }
 
   draw(ms: number): void {
-    // Alone, then the copies step out, then the name, then everything takes its place in the menu.
-    const lift = ease((ms - 1850) / (INTRO_MS - 1850));
-    const y = mix(400, 105, lift);
-    const size = mix(46, 28, lift);
-    const step = mix(180, 105, lift);
-
-    this.figures.clear();
-    for (let i = FIGURES - 1; i >= 0; i--) {
-      const out = i === 0 ? 1 : ease((ms - 450 - 130 * (i - 1)) / 380);
-      if (out <= 0) continue;
-      const x = this.middle + SEATS[i]! * step * out;
-      this.figures.fillStyle(memberColor(i), i === 0 ? 1 : 0.35 + 0.5 * out).fillCircle(x, y, size);
-      if (i === 0) this.figures.lineStyle(size / 5, COLOR.white, 1).strokeCircle(x, y, size * 1.25);
+    const still = settings.reducedMotion;
+    for (const { index, image } of this.portraits) {
+      const seat = SEATS[index]!;
+      if (index === 0) {
+        image.setPosition(seat.x, seat.y).setScale(seat.scale).setAlpha(ease((ms - LEADER.at) / LEADER.for));
+        continue;
+      }
+      const out = ease((ms - COPY.at - COPY.step * (index - 1)) / COPY.for);
+      const way = still ? 1 : out;
+      const from = SEATS[0];
+      // They come out from behind the first one, which hides where they begin.
+      image.setPosition(mix(from.x, seat.x, way), mix(from.y, seat.y, way)).setScale(mix(from.scale * 0.8, seat.scale, way))
+        .setAlpha(still ? out : Math.min(1, out * 4));
     }
-    this.name.setPosition(this.middle, mix(600, 215, lift)).setAlpha(ease((ms - 1150) / 350));
+    this.background.setAlpha(ease((ms - PICTURE.at) / PICTURE.for));
+    const name = ease((ms - NAME.at) / NAME.for);
+    this.logo.setAlpha(name).setScale((LOGO.width / this.logo.width) * (still ? 1 : mix(1.2, 1, name)));
   }
 }
 

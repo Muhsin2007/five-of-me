@@ -1,15 +1,17 @@
 import type Phaser from 'phaser';
 import type { MapData } from '../maps/types';
-import type { SimState } from '../sim/types';
+import type { SimEvent, SimState } from '../sim/types';
 import type { Poses } from './poses';
 import { WorldView } from './WorldView';
 
 /**
- * ARTWORK (M5): everything a scene knows about the look of floor, walls, site
- * and units. A new look is another class with this interface, returned by
- * `createWorld`, plus `drawMapPreview` for the small pictures in the menus.
+ * Everything a scene knows about the look of floor, walls, site and units. A
+ * new look is another class with this interface, returned by `createWorld`,
+ * plus `drawMapPreview` for the small pictures in the menus.
  */
 export interface World {
+  /** Call after every simulation step: the next step replaces the events. */
+  add(events: readonly SimEvent[]): void;
   /** Called once per frame. */
   draw(frame: WorldFrame): void;
   destroy(): void;
@@ -28,6 +30,8 @@ export interface WorldFrame {
   /** Index of the live player. */
   readonly live: number;
   readonly aim: Aim | null;
+  /** Ms since the last frame, 0 while the game stands still. */
+  readonly delta: number;
   /** The champion's team, drawn as faint outlines. */
   readonly ghost?: { readonly sim: SimState; readonly poses: Poses } | null;
 }

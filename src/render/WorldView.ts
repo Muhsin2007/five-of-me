@@ -1,65 +1,130 @@
 import type Phaser from 'phaser';
 import { SIM } from '../config';
 import type { MapData } from '../maps/types';
+import { settings } from '../settings';
 import { rayWalls } from '../sim/geometry';
-import type { SimState } from '../sim/types';
-import { COLOR, DEPTH, FONT, memberColor } from './palette';
+import type { SimEvent, SimState } from '../sim/types';
+import { SENTRY, UNIT_SCALE, memberKey, shadowOf } from './art';
+import { createBackdrop } from './backdrop';
+import { Motion, pulse } from './motion';
+import { COLOR, DEPTH, FONT, MEMBER_RING, memberColor } from './palette';
 import type { Pose, Poses } from './poses';
 import type { Aim, World, WorldFrame } from './World';
 
 const CONE_RAYS = 40;
 const RING_START = -Math.PI / 2;
-/** Read every time: the tuning panel can change the numbers. */
-const guardSize = (): number => SIM.guardRadius + 6;
-const GRID_STEP = 100;
+/** Always to the same side, however the unit turns. */
+const SHADOW = { x: 7, y: -11, alpha: 0.5 } as const;
+/** The disc with the number, beside the ring. */
+const BADGE = { x: -24, y: -26, r: 13 } as const;
+const HOLD_PULSE_MS = 1600;
+/** The line starts in front of the blaster. */
+const AIM_START = 52;
 
-/** Draws the map, the site and the units with plain shapes. Scenes use it through World.ts only. */
+/** The picture of a unit from above, with its shadow. */
+interface Figure {
+  readonly body: Phaser.GameObjects.Image;
+  readonly shadow: Phaser.GameObjects.Image;
+  motion: Motion;
+}
+
+/** Draws the map, the site and the units with the pictures of art/. Scenes use it through World.ts only. */
 export class WorldView implements World {
-  private readonly floor: Phaser.GameObjects.Graphics;
-  private readonly walls: Phaser.GameObjects.Graphics;
+  private readonly backdrop: Phaser.GameObjects.Image[];
+  /** Below the units: cones, the fallen, the champion's team. */
   private readonly ground: Phaser.GameObjects.Graphics;
-  private readonly units: Phaser.GameObjects.Graphics;
+  /** Above the units: aim, progress of the capture, rings and badges. */
+  private readonly marks: Phaser.GameObjects.Graphics;
+  private readonly members: Figure[];
+  private readonly guards: Figure[];
   private readonly numbers: Phaser.GameObjects.Text[] = [];
+  private time = 0;
+  /** The round that is being drawn. Every round has its own. */
+  private poses: Poses | null = null;
+  /** Where the units were in the last frame. */
+  private last: { members: Pose[]; guards: Pose[] } = { members: [], guards: [] };
 
   constructor(scene: Phaser.Scene, private readonly map: MapData) {
-    this.floor = scene.add.graphics().setDepth(DEPTH.floor);
-    drawFloor(this.floor, map);
-    // Above the cones, which may bleed slightly over a corner between two rays.
-    this.walls = scene.add.graphics().setDepth(DEPTH.walls);
-    drawWalls(this.walls, map);
+    this.backdrop = createBackdrop(scene, map);
     this.ground = scene.add.graphics().setDepth(DEPTH.ground);
-    this.units = scene.add.graphics().setDepth(DEPTH.units);
+    this.marks = scene.add.graphics().setDepth(DEPTH.marks);
+    const figure = (key: string): Figure => ({
+      shadow: scene.add.image(0, 0, shadowOf(key)).setDepth(DEPTH.shadows).setVisible(false),
+      body: scene.add.image(0, 0, key).setDepth(DEPTH.units).setVisible(false),
+      motion: new Motion(),
+    });
+    this.guards = map.guards.map(() => figure(SENTRY.key));
+    // The live player is the last member, so it ends up on top of its clones.
+    this.members = Array.from({ length: SIM.maxMembers }, (_, i) => figure(memberKey(i)));
     for (let i = 0; i < SIM.maxMembers; i++) {
-      const style = { fontFamily: FONT, fontSize: '23px', fontStyle: 'bold', color: '#0b0d12' };
+      const style = { fontFamily: FONT, fontSize: '19px', fontStyle: 'bold', color: '#0b0d12' };
       const text = scene.add.text(0, 0, String(i + 1), style);
       this.numbers.push(text.setOrigin(0.5).setDepth(DEPTH.numbers).setVisible(false));
     }
   }
 
   destroy(): void {
-    for (const part of [this.floor, this.walls, this.ground, this.units, ...this.numbers]) part.destroy();
+    const figures = [...this.members, ...this.guards].flatMap(({ body, shadow }) => [body, shadow]);
+    for (const part of [...this.backdrop, this.ground, this.marks, ...figures, ...this.numbers]) part.destroy();
   }
 
-  draw({ sim, poses, live, aim, ghost }: WorldFrame): void {
+  add(events: readonly SimEvent[]): void {
+    for (const event of events) {
+      if (event.type === 'shot') (event.by === 'guard' ? this.guards : this.members)[event.index]?.motion.shoot();
+    }
+  }
+
+  draw({ sim, poses, live, aim, ghost, delta }: WorldFrame): void {
+    if (poses !== this.poses) this.beginRound(poses);
+    this.time += delta;
     this.ground.clear();
-    this.units.clear();
+    this.marks.clear();
+
+    this.drawSite(sim);
     sim.guards.forEach((g, i) => {
       if (g.alive) this.drawCone(poses.guards[i]!, g.mode === 'locked');
+      else this.drawWreck(poses.guards[i]!);
     });
-    this.drawSite(sim);
     ghost?.sim.members.forEach((m, i) => {
       if (m.alive) this.drawOutline(ghost.poses.members[i]!);
     });
-    if (aim) this.drawAim(poses.members[live]!, aim);
     sim.members.forEach((m, i) => {
       if (!m.alive) this.drawFallen(poses.members[i]!, memberColor(i));
     });
-    sim.guards.forEach((g, i) => this.drawGuard(poses.guards[i]!, g.alive, g.mode === 'locked'));
-    // The live player is the last member, so it ends up on top of its clones.
+    if (aim) this.drawAim(poses.members[live]!, aim);
+
+    this.guards.forEach((figure, i) => this.place(figure, poses.guards[i], this.last.guards[i], sim.guards[i]?.alive, delta));
+    this.members.forEach((figure, i) => this.place(figure, poses.members[i], this.last.members[i], sim.members[i]?.alive, delta));
+    this.last = { members: poses.members.map((p) => ({ ...p })), guards: poses.guards.map((p) => ({ ...p })) };
+
+    this.drawCapture(sim);
     sim.members.forEach((m, i) => {
-      if (m.alive) this.drawMember(poses.members[i]!, memberColor(i), i === live, m.holding);
+      if (m.alive) this.drawRing(poses.members[i]!, memberColor(i), i === live, m.holding);
     });
-    this.placeNumbers(sim, poses, live);
+    this.placeBadges(sim, poses);
+  }
+
+  private beginRound(poses: Poses): void {
+    this.poses = poses;
+    this.last = { members: [], guards: [] };
+    this.members.forEach((figure) => { figure.motion = new Motion(); });
+    this.guards.forEach((figure, i) => { figure.motion = new Motion(true, i * 0.37); });
+  }
+
+  private place({ body, shadow, motion }: Figure, p: Pose | undefined, before: Pose | undefined, alive: boolean | undefined, delta: number): void {
+    const visible = p !== undefined && alive === true;
+    body.setVisible(visible);
+    shadow.setVisible(visible);
+    if (!visible) return;
+    motion.advance(delta, before ? Math.hypot(p.x - before.x, p.y - before.y) : 0);
+    const { scale, turn, back, height } = motion.posture(settings.reducedMotion);
+    const angle = Math.atan2(p.dirY, p.dirX) + turn;
+    const x = p.x - p.dirX * back;
+    const y = p.y - p.dirY * back;
+    body.setPosition(x, y).setRotation(angle).setScale(UNIT_SCALE * scale);
+    // The higher a unit hovers, the farther away and the fainter its shadow is.
+    shadow.setPosition(x + SHADOW.x * (1 + 0.5 * height), y + SHADOW.y * (1 + 0.5 * height)).setRotation(angle)
+      .setDisplaySize(body.displayWidth, body.displayHeight).setAlpha(SHADOW.alpha * (1 - 0.35 * height));
   }
 
   /** The seen area: a fan of rays, each cut off by the first wall it meets. */
@@ -67,7 +132,10 @@ export class WorldView implements World {
     const g = this.ground;
     const halfAngle = Math.acos(SIM.guardConeCos);
     const from = Math.atan2(p.dirY, p.dirX) - halfAngle;
-    g.fillStyle(COLOR.danger, locked ? 0.24 : 0.13);
+    g.fillRadialGradient(p.x, p.y, 0, SIM.guardVisionRange, [
+      { color: COLOR.danger, alpha: locked ? 0.62 : 0.42 },
+      { color: COLOR.danger, alpha: locked ? 0.32 : 0.17 },
+    ]);
     g.beginPath();
     g.moveTo(p.x, p.y);
     for (let i = 0; i < CONE_RAYS; i++) {
@@ -82,13 +150,18 @@ export class WorldView implements World {
   }
 
   private drawSite(sim: SimState): void {
-    const g = this.ground;
+    const { x, y, r } = this.map.site;
+    if (sim.capturing) this.ground.fillStyle(COLOR.white, 0.14).fillCircle(x, y, r);
+  }
+
+  /** Above the units, because it decides the round. */
+  private drawCapture(sim: SimState): void {
+    const g = this.marks;
     const { x, y, r } = this.map.site;
     const progress = Math.min(1, sim.capture / SIM.captureTicks);
-    g.fillStyle(COLOR.white, sim.capturing ? 0.16 : 0.07).fillCircle(x, y, r);
-    g.lineStyle(6, COLOR.white, 0.4).strokeCircle(x, y, r);
+    g.lineStyle(4, COLOR.white, 0.4).strokeCircle(x, y, r);
     if (progress <= 0) return;
-    g.lineStyle(18, COLOR.white, sim.capturing ? 1 : 0.7);
+    g.lineStyle(14, COLOR.white, sim.capturing ? 1 : 0.7);
     if (progress >= 1) {
       g.strokeCircle(x, y, r);
       return;
@@ -107,67 +180,66 @@ export class WorldView implements World {
     const ux = dx / n;
     const uy = dy / n;
     const reach = rayWalls(p.x, p.y, ux, uy, this.map.walls, SIM.memberShotRange);
-    const start = SIM.memberRadius + 8;
-    if (reach <= start) return;
-    const alpha = aim.fire ? 0.5 : 0.24;
-    this.ground
-      .lineStyle(3, COLOR.white, alpha)
-      .lineBetween(p.x + ux * start, p.y + uy * start, p.x + ux * reach, p.y + uy * reach)
-      .fillStyle(COLOR.white, alpha + 0.15)
-      .fillCircle(p.x + ux * reach, p.y + uy * reach, 5);
+    const alpha = aim.fire ? 0.65 : 0.35;
+    const g = this.marks;
+    if (reach > AIM_START) {
+      g.lineStyle(3, COLOR.white, alpha).lineBetween(p.x + ux * AIM_START, p.y + uy * AIM_START, p.x + ux * reach, p.y + uy * reach);
+    }
+    g.fillStyle(COLOR.white, alpha + 0.15).fillCircle(p.x + ux * reach, p.y + uy * reach, 5);
   }
 
-  /** A member of the champion's team: no fill and no number, so nobody takes it for a teammate. */
+  /**
+   * A member of the champion's team. No robot, no colour, no number and a
+   * broken line, so nobody takes it for a teammate.
+   */
   private drawOutline(p: Pose): void {
-    const r = SIM.memberRadius;
-    this.ground.lineStyle(3, COLOR.white, 0.45).strokeCircle(p.x, p.y, r);
-    this.ground.lineBetween(p.x + p.dirX * r, p.y + p.dirY * r, p.x + p.dirX * (r + 9), p.y + p.dirY * (r + 9));
+    const g = this.ground;
+    const r = SIM.memberRadius + 4;
+    const parts = 6;
+    g.lineStyle(3, COLOR.white, 0.5);
+    for (let i = 0; i < parts; i++) {
+      const from = (i / parts) * Math.PI * 2;
+      g.beginPath();
+      g.arc(p.x, p.y, r, from, from + (0.6 / parts) * Math.PI * 2);
+      g.strokePath();
+    }
+    g.lineBetween(p.x, p.y, p.x + p.dirX * r, p.y + p.dirY * r);
   }
 
   private drawFallen(p: Pose, color: number): void {
     const s = 12;
     this.ground
-      .lineStyle(6, color, 0.4)
+      .lineStyle(6, color, 0.45)
       .lineBetween(p.x - s, p.y - s, p.x + s, p.y + s)
       .lineBetween(p.x - s, p.y + s, p.x + s, p.y - s);
   }
 
-  private drawGuard(p: Pose, alive: boolean, locked: boolean): void {
-    if (!alive) {
-      diamond(this.ground.lineStyle(3, COLOR.danger, 0.35), p, guardSize());
-      this.ground.strokePath();
-      return;
-    }
-    const g = this.units;
-    const size = guardSize();
-    const tip = size + 12;
-    g.lineStyle(6, COLOR.danger, 1).lineBetween(p.x, p.y, p.x + p.dirX * tip, p.y + p.dirY * tip);
-    diamond(g.fillStyle(COLOR.danger, 1).lineStyle(4, COLOR.white, 1), p, size);
-    g.fillPath();
-    if (locked) g.strokePath();
+  /** Where a guard stood. */
+  private drawWreck({ x, y }: Pose): void {
+    const s = SIM.guardRadius;
+    const corners = [{ x, y: y - s }, { x: x + s, y }, { x, y: y + s }, { x: x - s, y }];
+    this.ground.lineStyle(3, COLOR.danger, 0.35).strokePoints(corners as Phaser.Math.Vector2[], true);
   }
 
-  private drawMember(p: Pose, color: number, live: boolean, holding: boolean): void {
-    const g = this.units;
-    const alpha = live ? 1 : 0.72;
-    const r = SIM.memberRadius;
-    // The aim line already shows where the live player looks.
-    if (!live) {
-      const tip = r + 9;
-      g.lineStyle(6, color, alpha);
-      g.lineBetween(p.x, p.y, p.x + p.dirX * tip, p.y + p.dirY * tip);
-    }
-    g.fillStyle(color, alpha).fillCircle(p.x, p.y, r);
-    if (live) g.lineStyle(5, COLOR.white, 1).strokeCircle(p.x, p.y, r + 5);
-    if (holding) g.lineStyle(2, color, 0.9).strokeCircle(p.x, p.y, r + 13);
+  private drawRing(p: Pose, color: number, live: boolean, holding: boolean): void {
+    const g = this.marks;
+    if (live) g.lineStyle(5, COLOR.white, 1).strokeCircle(p.x, p.y, MEMBER_RING);
+    else g.lineStyle(3, color, 1).strokeCircle(p.x, p.y, MEMBER_RING);
+    if (!holding) return;
+    const swing = settings.reducedMotion ? 0.5 : pulse(this.time, HOLD_PULSE_MS);
+    g.lineStyle(2, color, 0.9 - 0.5 * swing).strokeCircle(p.x, p.y, MEMBER_RING + 6 + 6 * swing);
   }
 
-  private placeNumbers(sim: SimState, poses: Poses, live: number): void {
+  private placeBadges(sim: SimState, poses: Poses): void {
     this.numbers.forEach((text, i) => {
       const p = poses.members[i];
       const visible = p !== undefined && sim.members[i]!.alive && !this.isCovered(sim, poses, i);
       text.setVisible(visible);
-      if (visible) text.setPosition(p.x, p.y).setAlpha(i === live ? 1 : 0.85);
+      if (!visible) return;
+      const x = Math.max(p.x + BADGE.x, BADGE.r);
+      const y = Math.max(p.y + BADGE.y, BADGE.r);
+      this.marks.fillStyle(memberColor(i), 1).fillCircle(x, y, BADGE.r);
+      text.setPosition(x, y);
     });
   }
 
@@ -182,34 +254,13 @@ export class WorldView implements World {
   }
 }
 
-/** Adds the path only. Phaser takes the line style from before the path, so set it first. */
-function diamond(g: Phaser.GameObjects.Graphics, p: Pose, size: number): void {
-  g.beginPath();
-  g.moveTo(p.x, p.y - size);
-  g.lineTo(p.x + size, p.y);
-  g.lineTo(p.x, p.y + size);
-  g.lineTo(p.x - size, p.y);
-  g.closePath();
-}
-
-function drawFloor(g: Phaser.GameObjects.Graphics, map: MapData): void {
-  g.fillStyle(COLOR.floor, 1).fillRect(0, 0, map.width, map.height);
-  g.lineStyle(2, COLOR.grid, 1);
-  for (let x = GRID_STEP; x < map.width; x += GRID_STEP) g.lineBetween(x, 0, x, map.height);
-  for (let y = GRID_STEP; y < map.height; y += GRID_STEP) g.lineBetween(0, y, map.width, y);
-}
-
-function drawWalls(g: Phaser.GameObjects.Graphics, map: MapData): void {
-  g.fillStyle(COLOR.wall, 1);
-  for (const w of map.walls) g.fillRect(w.x, w.y, w.w, w.h);
-}
-
 /** In map units. Shapes are larger than in the game, so that they can still be recognised. */
 export function drawMapPreview(g: Phaser.GameObjects.Graphics, map: MapData): void {
   g.fillStyle(COLOR.floor, 1).fillRect(0, 0, map.width, map.height);
   g.fillStyle(COLOR.white, 0.25).fillCircle(map.site.x, map.site.y, map.site.r);
   g.lineStyle(12, COLOR.white, 0.9).strokeCircle(map.site.x, map.site.y, map.site.r);
-  drawWalls(g, map);
+  g.fillStyle(COLOR.wall, 1);
+  for (const w of map.walls) g.fillRect(w.x, w.y, w.w, w.h);
   g.fillStyle(COLOR.danger, 1);
   for (const { x, y } of map.guards) {
     const s = 38;

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
-import { COLOR } from '../render/palette';
 import { INTRO_MS, TitleArt } from '../render/TitleArt';
+
+/** The dark of the title picture, into which the intro fades. */
+const TITLE_SHADE = 0x020617;
 
 /** Plays once, when the page has loaded. Any click or key skips it. */
 export class IntroScene extends Phaser.Scene {
@@ -15,8 +17,8 @@ export class IntroScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.start = null;
-    this.add.rectangle(width / 2, height / 2, width, height, COLOR.shade);
-    this.art = new TitleArt(this, width / 2);
+    this.add.rectangle(width / 2, height / 2, width, height, TITLE_SHADE);
+    this.art = new TitleArt(this, 0, true);
     this.art.draw(0);
     const skip = (): void => { this.scene.start('menu'); };
     this.input.on('pointerdown', skip);

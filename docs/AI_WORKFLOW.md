@@ -22,6 +22,8 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | Statistics per map (`src/board/stats.ts`, `tests/stats.test.ts`) | Junie | Pure functions with tests, now shown on the Admin screen | Nothing had to be changed after the review by Claude Code |
 | 2026-12-23 | M4, first part: intro, menu, pause, sound and music, screens after a run, champion outlines, Admin screen, offline use, tests | Claude Code (lead, in the Claude desktop app) | The rules of the simulation did not change, so old runs and demo runs stay valid. Sounds and music are synthesised from numbers | The pause button kept its hover colour after a pause. The line with the champion cut off the time and kept the nick; now it is the other way round. Several new tests were wrong at first, not the game, and were corrected without checking less |
 | 2026-12-23 | M4, second part: settings module and idle timer with unit tests, settings screen, return to the menu when nobody plays, browser tests | Claude Code (lead, in the Claude desktop app) | The settings and the timer are small modules without Phaser or a clock, so every rule has a unit test. The browser tests wait the real 10, 15 and 60 seconds | Older browser tests leave the mouse still for longer than the game now allows. They got a visitor who counts as present; only the idle tests let that visitor walk away |
+| 2026-12-23 | M5: artwork (heroes, enemies, floor, walls, site, title, logo) | Claude, with Blender | Modelled in Blender with Claude. The models are in `art/source` | |
+| 2026-12-23 | M5, part A: pictures in the game, loading screen, movements, effects, intro, menu, portraits, tests | Claude Code (environment not confirmed yet) | Only the drawing changed, behind the interface prepared in M4. `SIM.version` is still 2, and old runs and demo runs stay valid | The browser tests found a result line that was cut off beside the portraits, and two mistakes from M4 in the timer that returns to the menu. All fixed |
 
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
@@ -111,3 +113,25 @@ An honest record of which tool did what. Tools are logged only when they were re
   also checks that a new version replaces the old one at the next visit.
 - Places for the artwork of M5 are marked `ARTWORK (M5)`: `src/render/World.ts`,
   `src/render/TitleArt.ts` and the background in `src/scenes/MenuScene.ts`.
+
+## Decisions made during M5, part A
+- The run behind the menu of M4 moved to a small framed window at the bottom right, away from the heroes.
+- Until part B every guard is drawn as a Sentry, because all guards still behave like one.
+- The champion's team is drawn as pale broken rings without robot, colour or number, so that nobody
+  takes it for the player's own copies.
+- With reduced motion nothing bobs, hovers or recoils, and the pieces of a destroyed unit only fade.
+- All pictures together take 2.47 MB. A unit test looks into the production build: only the 24 pictures
+  of the game are in it, below 4 MB, without the 3D models and the preview.
+- Measured in Chromium on the graphics chip of the development laptop (AMD Radeon) at 1600x900: 16.7 ms per
+  frame on average and 16.8 ms at the 99th percentile, with 5 members, 6 guards and the champion. The
+  sixth guard was added for the measurement only.
+- The timer that returns to the menu compared positions on the screen, which the WebKit of Playwright
+  always reports as 0. A movement of the mouse did not count there. It now compares positions on the
+  page. It also counted the frame in which the input came, and so ended a little early.
+- Browser tests in Chromium, Firefox and WebKit. First full run, 4 at a time: 139 passed, 15 failed,
+  2 skipped. Three failures were the cut result line, others the idle timer or one of its tests, which looked
+  too rarely to see every number. The rest passed when repeated with fewer tests at a time.
+- The setup of the browser tests changed after that: 3 at a time instead of 4, and 90 instead of 60 seconds
+  for each test. The second full run: 153 passed, 1 failed, 2 skipped. In the failed one the admin screen in
+  WebKit closed after 71.5 s instead of at most 63 s. Repeated alone it passed twice. The likely cause is the
+  busy computer, because the timer ignores gaps of more than a second, but this was not proven.

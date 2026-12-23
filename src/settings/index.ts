@@ -7,9 +7,14 @@ class DeviceSettings {
   /** False once a change could not be kept. It still counts until the page closes. */
   kept = true;
 
-  constructor(private readonly storage: SettingsStorage | null, private readonly reducedMotion: boolean) {
-    this.current = loadSettings(storage, reducedMotion);
+  constructor(private readonly storage: SettingsStorage | null, private readonly motion: MediaQueryList) {
+    this.current = loadSettings(storage, motion.matches);
     audio.setLevels(this.current);
+  }
+
+  /** The setting of the system. It may change while the page is open. */
+  get reducedMotion(): boolean {
+    return this.motion.matches;
   }
 
   change(changes: Partial<Settings>): void {
@@ -23,7 +28,7 @@ class DeviceSettings {
   }
 }
 
-export const settings = new DeviceSettings(deviceStorage(), window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+export const settings = new DeviceSettings(deviceStorage(), window.matchMedia('(prefers-reduced-motion: reduce)'));
 
 /** Even looking at localStorage can throw, for example when cookies are blocked. */
 function deviceStorage(): SettingsStorage | null {

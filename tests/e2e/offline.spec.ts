@@ -102,9 +102,9 @@ test('a whole run can be played and is saved while the server is gone', async ({
   await page.reload();
   await expect(page.locator('canvas')).toBeVisible();
   expect(await storedRuns(page)).toBe(0);
-  // The intro takes 2.4 s, then the menu is there.
-  await page.waitForTimeout(3500);
-  await click(page, 800, 420);
+  // The pictures come from the cache, the intro takes 2.4 s, then the menu is there.
+  await page.waitForTimeout(4500);
+  await click(page, 300, 402);
   const danger = await toPage(page, { x: 700, y: 550 });
   await expect(async () => {
     await page.mouse.move(danger.x, danger.y);
@@ -117,5 +117,17 @@ test('a whole run can be played and is saved while the server is gone', async ({
   await page.reload();
   await expect(page.locator('canvas')).toBeVisible();
   expect(await storedRuns(page)).toBe(1);
+
+  // The run above would look the same without pictures. So every one is asked for, still without a server.
+  const pictures = async (): Promise<string[]> => page.evaluate(() => performance.getEntriesByType('resource')
+    .map(({ name }) => name).filter((name) => /assets\/.*\.(png|webp)$/.test(name)));
+  await expect.poll(async () => (await pictures()).length, { timeout: 30_000 }).toBe(24);
+  const sizes = await page.evaluate((urls) => Promise.all(urls.map(async (at) => {
+    const picture = new Image();
+    picture.src = at;
+    await picture.decode();
+    return picture.naturalWidth;
+  })), await pictures());
+  expect(Math.min(...sizes)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

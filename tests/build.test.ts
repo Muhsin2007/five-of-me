@@ -1,26 +1,42 @@
-import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
-import { build } from 'vite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { build, type Rolldown } from 'vite';
+import { beforeAll, expect, it } from 'vitest';
 
 /** Texts of the development tools. They survive minifying, so they show whether the tools were built in. */
 const PANEL = ['Tuning panel (F2)', 'Restart round', 'Copy JSON'];
 const HOOK = '__fiveOfMe';
 
-it('the production build contains neither the tuning panel nor the test hook', async () => {
-  const source = readFileSync('src/dev/TuningPanel.ts', 'utf8');
-  for (const text of PANEL) expect(source).toContain(text);
-  expect(readFileSync('src/main.ts', 'utf8')).toContain(HOOK);
+let output: Rolldown.RolldownOutput['output'];
 
+beforeAll(async () => {
   const before = process.env.NODE_ENV;
   process.env.NODE_ENV = 'production';
   const result = await build({ mode: 'production', logLevel: 'silent', build: { write: false } });
   process.env.NODE_ENV = before;
   if (!('output' in result)) throw new Error('Expected one build');
-  const files = result.output.map((file) => ({ name: file.fileName, text: file.type === 'chunk' ? file.code : String(file.source) }));
+  output = result.output;
+}, 60_000);
+
+it('the production build contains neither the tuning panel nor the test hook', () => {
+  const source = readFileSync('src/dev/TuningPanel.ts', 'utf8');
+  for (const text of PANEL) expect(source).toContain(text);
+  expect(readFileSync('src/main.ts', 'utf8')).toContain(HOOK);
+
+  const files = output.map((file) => ({ name: file.fileName, text: file.type === 'chunk' ? file.code : String(file.source) }));
   // The build is the whole game...
   expect(files.some(({ text }) => text.includes('You are the whole team.'))).toBe(true);
   // ...without the tools.
   for (const { name, text } of files) {
     for (const tool of [...PANEL, HOOK]) expect(text.includes(tool), `${tool} in ${name}`).toBe(false);
   }
-}, 60_000);
+});
+
+it('of the folder art only the pictures of the game are built in, and they are smaller than 4 MB', () => {
+  const assets = output.filter((file) => file.type === 'asset');
+  const pictures = readdirSync('art').filter((file) => /\.(png|webp)$/.test(file) && file !== 'preview-gameplay.png');
+  expect(pictures).toHaveLength(24);
+  const art = assets.filter(({ originalFileNames }) => originalFileNames.some((file) => file.startsWith('art/')));
+  expect(art.flatMap(({ originalFileNames }) => originalFileNames).sort()).toEqual(pictures.map((file) => `art/${file}`).sort());
+  expect(assets.filter(({ fileName }) => /preview|readme|blend/i.test(fileName))).toEqual([]);
+  expect(art.reduce((sum, { source }) => sum + source.length, 0)).toBeLessThan(4_000_000);
+});

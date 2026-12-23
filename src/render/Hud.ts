@@ -2,13 +2,19 @@ import type Phaser from 'phaser';
 import { HUD, SIM } from '../config';
 import type { RunState } from '../sim/run';
 import { fitText } from './fit';
-import { COLOR, DEPTH, FONT } from './palette';
+import { COLOR, DEPTH, FONT, MEMBER_RING } from './palette';
 import type { Pose } from './poses';
 
 const LOW_TIME_TICKS = 3 * SIM.tickRate;
 
+function isBehind({ x, y, w, h }: typeof HUD.timer, unit: Pose): boolean {
+  const r = MEMBER_RING;
+  return unit.x > x - r && unit.x < x + w + r && unit.y > y - r && unit.y < y + h + r;
+}
+
 /** Everything that is not part of the world: timer, counters, prompts and overlays. */
 export class Hud {
+  private readonly plate: Phaser.GameObjects.Graphics;
   private readonly timer: Phaser.GameObjects.Text;
   private readonly status: Phaser.GameObjects.Text;
   private readonly speed: Phaser.GameObjects.Text;
@@ -24,9 +30,9 @@ export class Hud {
     private readonly height: number,
   ) {
     const middle = width / 2;
-    const plate = scene.add.graphics().setDepth(DEPTH.hud);
+    this.plate = scene.add.graphics().setDepth(DEPTH.hud);
     const { timer, counters, champion } = HUD;
-    plate.fillStyle(COLOR.shade, 0.6).fillRoundedRect(timer.x, timer.y, timer.w, timer.h, 18);
+    this.plate.fillStyle(COLOR.shade, 0.72).fillRoundedRect(timer.x, timer.y, timer.w, timer.h, 18);
 
     const text = (x: number, y: number, size: number, depth: number): Phaser.GameObjects.Text =>
       scene.add
@@ -58,6 +64,8 @@ export class Hud {
       `Round ${run.round}/${SIM.maxMembers}   Guards ${sim.kills}/${sim.guards.length}`,
     );
     this.speed.setVisible(fastForward);
+    // Nobody may disappear behind the timer.
+    this.plate.setAlpha(sim.members.some((m) => m.alive && isBehind(HUD.timer, m)) ? 0.45 : 1);
   }
 
   /** Show a hint beside the character, or hide it with null. */

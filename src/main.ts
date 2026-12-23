@@ -7,6 +7,7 @@ import { AdminScene } from './scenes/AdminScene';
 import { BoardScene } from './scenes/BoardScene';
 import { IdleScene } from './scenes/IdleScene';
 import { IntroScene } from './scenes/IntroScene';
+import { LoadingScene } from './scenes/LoadingScene';
 import { LossScene } from './scenes/LossScene';
 import { MapsScene } from './scenes/MapsScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -76,9 +77,11 @@ const game = new Phaser.Game({
     // Two fingers: the first moves, the second shoots.
     activePointers: 2,
   },
+  // The portraits are often shown much smaller than they are.
+  render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
   // Later scenes are drawn on top. Only the first one starts by itself.
   scene: [
-    play, new IntroScene(), new MenuScene(board), new MapsScene(), new LossScene(board), new ResultsScene(board),
+    new LoadingScene(), play, new IntroScene(), new MenuScene(board), new MapsScene(), new LossScene(board), new ResultsScene(board),
     new BoardScene(board), replay, new PauseScene(), new SettingsScene(), new AdminScene(board), idle,
   ],
 });

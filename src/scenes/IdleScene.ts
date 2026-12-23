@@ -55,6 +55,8 @@ export class IdleScene extends Phaser.Scene {
   /** Somebody is there. */
   touch(): void {
     this.timer.input();
+    // What has passed of the present frame lies before the input and does not count.
+    this.lastTime = performance.now();
   }
 
   override update(): void {
@@ -80,8 +82,8 @@ export class IdleScene extends Phaser.Scene {
   private readonly onInput = (event: Event): void => {
     if (event.type === 'pointermove') {
       // Browsers also report a move when only the page has changed under a resting mouse.
-      const { screenX, screenY } = event as PointerEvent;
-      const at = `${screenX} ${screenY}`;
+      const { clientX, clientY } = event as PointerEvent;
+      const at = `${clientX} ${clientY}`;
       if (at === this.lastAt) return;
       this.lastAt = at;
     }

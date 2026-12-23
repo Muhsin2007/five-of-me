@@ -6,6 +6,7 @@ import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
 import { getMap } from '../maps';
 import { Button } from '../render/Button';
+import { portraitKey } from '../render/art';
 import { fitText } from '../render/fit';
 import { label } from '../render/label';
 import { COLOR } from '../render/palette';
@@ -17,6 +18,9 @@ const KEYS_PER_ROW = 12;
 const KEY = 80;
 const KEY_STEP = 94;
 const FIELD_WIDTH = 900;
+/** The members who took part stand beside the result. */
+const TEAM = { x: 1230, y: 122, size: 220, step: 118 } as const;
+const RESULT = { x: 500, width: 880 } as const;
 
 /** The end of a run: the result, the place of today and the nick. */
 export class ResultsScene extends Phaser.Scene {
@@ -45,10 +49,15 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   private showResult(run: Run, guards: number): void {
-    const middle = this.scale.width / 2;
     const { place, of } = placeAmong(run, playedOn(this.board.runs(run.mapId), run.createdAt));
-    label(this, middle, 95, run.won ? 96 : 64, describeResult(run, guards)).setName('result');
-    label(this, middle, 200, 54, `You are #${place} of ${of} today`, '#ffe14a').setName('place');
+    const result = label(this, RESULT.x, 95, run.won ? 96 : 64, describeResult(run, guards)).setName('result');
+    // Smaller instead of cut off: every part of the result counts.
+    result.setScale(Math.min(1, RESULT.width / result.width));
+    for (let i = 0; i < run.members; i++) {
+      const x = TEAM.x + (i - (run.members - 1) / 2) * TEAM.step;
+      this.add.image(x, TEAM.y, portraitKey(i)).setDisplaySize(TEAM.size, TEAM.size);
+    }
+    label(this, RESULT.x, 200, 54, `You are #${place} of ${of} today`, '#ffe14a').setName('place');
   }
 
   private showPicker(): void {
