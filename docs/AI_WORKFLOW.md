@@ -16,7 +16,9 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | Nicks of any length, a stronger nick filter, 10 demo runs | Claude Code (lead, in the Claude desktop app) | The filter finds bad words inside a nick, also with digits for letters. Every word on the list is tested | The first version also refused FIREBALL and DEBUT, and some exceptions let bad words through. Checked against 16,000 words from the documentation of the packages, then fixed. Browser tests found two more bugs: in Safari's engine Backspace left the page, and on a slow computer a leftover click could skip the nick screen. Both fixed, with browser tests |
 | 2026-12-23 | CSV export of the leaderboard (`src/board/csv.ts`, `tests/csv.test.ts`) | Junie | A pure function and 8 tests, written from a task prepared by Claude Code. It does what the task asked, in leaderboard order and without ids or recordings | Nothing had to be changed. Nothing in the game calls it yet: the export button belongs to the Admin screen |
 | 2026-12-23 | Review of the CSV export | Claude Code (in the Claude desktop app) | Read the code and the tests, ran all unit tests and the build | Known and left as is: a stored run with an impossible date, which only editing the browser database by hand can produce, would make the export fail |
-
+| 2026-12-23 | M3: map validator, maps Crossfire and Timing, new Three Lanes layout, bot routes, balance numbers | Claude Code (lead, in the Claude desktop app) | A script tried many layouts with the bots, and the validator refused the broken ones | At first bots got stuck at walls, which made the maps look harder than they are. Fixed reaction times made win rates jump between settings. Both fixed before the final numbers |
+| 2026-12-23 | M3: map picker, leaderboard per map, tuning panel, demo runs, winning runs, tests | Claude Code (lead, in the Claude desktop app) | The browser tests play, save and find a run on every map | The browser tests failed twice because of the tests themselves: one clicked the map that was already selected, which starts the game, and one losing spot on Timing was only deadly for some start delays. Both corrected without checking less |
+| 2026-12-23 | M3: code review of the maps, picker and tuning panel | Claude Code subagent (`reviewer`) | Found no way to save a run with changed values, and showed that two new tests checked less than they claimed | Changing a value during a replay could stop the game, Save did nothing while values were changed, and the panel kept the keyboard after a click on the game. All fixed, with browser tests |
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
   distraction would last only as long as the aiming time.
@@ -45,3 +47,32 @@ An honest record of which tool did what. Tools are logged only when they were re
 - Nicks can have any length since the person asked for it (the brief said 3 characters, and was
   updated). The board shortens a long nick on screen only. No word list is complete: the filter
   covers English, Russian and Uzbek in Latin letters, and a few words of other languages.
+
+## Decisions made during M3
+- **All 15 demo runs and the three winning runs were played by a bot, not by a person.** The winning
+  runs are in `tests/winning-runs.json`, one per map, each won with 3 members. A test simulates them
+  again and checks that they still win.
+- `SIM.version` is 2. Runs of version 1 are no longer shown on the board. This is intended.
+- Balance, measured with `npm run balance`: 1,500 bot runs per map and skill, share won by round 5.
+  "Alone" means won in round 1.
+
+| Map | | Novice (target 35-50%) | Average (55-70%) | Strong (75-90%) | Alone: novice / average / strong |
+|---|---|---|---|---|---|
+| Three Lanes | before | 5% | 21% | 59% | 0 / 0 / 4% |
+| Three Lanes | after | 41.3% | 59.3% | 88.9% | 0 / 0 / 0.5% |
+| Crossfire | first draft | 65% | 94% | 100% | 3 / 19 / 48% |
+| Crossfire | after | 38.9% | 67.0% | 81.3% | 0 / 0 / 0% |
+| Timing | first draft | 53% | 82% | 94% | 0 / 11 / 51% |
+| Timing | after | 46.3% | 64.1% | 83.3% | 0.1 / 0.1 / 6.7% |
+
+- "Before" is a guard aiming time of 30 ticks and a guard radius of 18. "After" is 36 ticks, a radius
+  of 22, and new layouts. No single pair of numbers fitted all three maps without changing layouts.
+- **These numbers say nothing about people.** The layouts were chosen with the same bots that measure
+  them, so the bots fit the maps better than anyone else would. Only a playtest can show whether the
+  target for real players is met.
+- The bots follow fixed routes and never won Crossfire alone. A random search with perfect aim did
+  find lone wins on every map, in fewer than 1 of 200 tries. So winning alone is possible but rare.
+- The tuning panel (F2) exists in development builds only. A unit test makes a production build and
+  checks that the panel and the test hook are not in it.
+- A run becomes a practice run when a number differs from the shipped one for even one tick, or when a
+  round is repeated from the panel. A practice run is never saved, also after "Reset to defaults".
