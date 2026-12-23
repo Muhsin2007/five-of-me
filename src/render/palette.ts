@@ -29,6 +29,8 @@ export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 export const DEPTH = {
   floor: 0,
   ground: 1,
+  /** The routes in a replay of a win. */
+  trails: 1.5,
   walls: 2,
   hud: 3,
   units: 4,

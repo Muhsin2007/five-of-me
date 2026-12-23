@@ -38,6 +38,11 @@ export class Effects {
     }
   }
 
+  destroy(): void {
+    this.graphics.destroy();
+    this.labels.forEach((label) => label.destroy());
+  }
+
   clear(): void {
     this.tracers = [];
     this.savedAge.fill(Infinity);

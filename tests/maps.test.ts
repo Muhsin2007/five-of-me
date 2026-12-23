@@ -48,7 +48,7 @@ describe('validateMap', () => {
       ['Patrol stop 2 of guard 1 is not inside the map']],
     ['a wall over the spawn', { walls: [{ x: 115, y: 400, w: 40, h: 100 }] },
       ['The spawn overlaps a wall', 'A member cannot walk from the spawn to the site']],
-    ['a wall over the site centre', { walls: [{ x: 1515, y: 80, w: 20, h: 40 }] }, ['The site centre overlaps a wall']],
+    ['a wall over the site centre', { walls: [{ x: 1515, y: 90, w: 20, h: 40 }] }, ['The site centre overlaps a wall']],
     ['a wall over a guard', { walls: [{ x: 1117, y: 650, w: 40, h: 100 }] }, ['Guard 5 overlaps a wall']],
     ['a wall over a patrol stop', {
       guards: first({ patrol: [stop(800, 200), stop(900, 200)] }), walls: [{ x: 917, y: 150, w: 40, h: 100 }],
@@ -74,7 +74,9 @@ describe('validateMap', () => {
       guards: first({ patrol: [stop(800, 200), { ...stop(900, 200), faceX: 0 }] }),
     }, ['Patrol stop 2 of guard 1 has no facing direction']],
     ['a wall under the timer', { walls: [{ x: HUD.timer.x - 40, y: 0, w: 50, h: 20 }] }, ['A wall is hidden under the timer']],
-    ['a wall under the counters', { walls: [{ x: 300, y: 40, w: 50, h: 100 }] }, ['A wall is hidden under the counters']],
+    ['a wall under the counters', { walls: [{ x: 300, y: 0, w: 50, h: 40 }] }, ['A wall is hidden under the counters']],
+    ['a wall under the champion line', { walls: [{ x: 300, y: 70, w: 50, h: 100 }] }, ['A wall is hidden under the champion']],
+    ['a wall under the pause button', { walls: [{ x: 1570, y: 0, w: 30, h: 20 }] }, ['A wall is hidden under the pause']],
   ])('finds %s', (_, change, problems) => {
     expect(validateMap({ ...FINE, ...change })).toEqual(problems);
   });

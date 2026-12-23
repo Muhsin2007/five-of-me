@@ -50,6 +50,8 @@ export const FLOW = {
   afterDeathSpeed: 3,
   /** Pause between rounds in ms. The brief allows at most 1500. */
   transitionMs: 1100,
+  /** The 3-2-1 after a pause, in ms for all three numbers. */
+  resumeMs: 1500,
   /** A frame longer than this counts as a stall: missed time is dropped. */
   maxFrameMs: 100,
 } as const;
@@ -61,8 +63,11 @@ export function isTuned(): boolean {
   return SHIPPED.some(({ group, key, value }) => (group as Record<string, number>)[key] !== value);
 }
 
-/** Areas of the screen that the timer and the counters need. No wall may be under them. */
+/** Areas of the screen that the timer, the counters and the pause button need. No wall may be under them. */
 export const HUD = {
   timer: { x: 690, y: 6, w: 220, h: 84 },
   counters: { x: 16, y: 10, w: 380, h: 50 },
+  /** Who has to be beaten, while the champion's outlines are shown. */
+  champion: { x: 16, y: 62, w: 420, h: 34 },
+  pause: { x: 1514, y: 10, w: 76, h: 76 },
 } as const;

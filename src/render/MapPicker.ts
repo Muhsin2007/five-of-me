@@ -1,10 +1,9 @@
 import type Phaser from 'phaser';
 import { MAPS } from '../maps';
-import type { MapData } from '../maps/types';
 import { Button } from './Button';
 import { label } from './label';
 import { COLOR } from './palette';
-import { drawWalls } from './WorldView';
+import { drawMapPreview } from './World';
 
 const CARD = { w: 330, h: 236, step: 366 } as const;
 const PREVIEW_SCALE = 0.19;
@@ -22,7 +21,7 @@ export class MapPicker {
       const button = new Button(scene, middle, y, CARD.w, CARD.h, '', () => onPick(map.id), { name: `map ${map.id}` });
       const picture = scene.add.graphics().setDepth(21).setScale(PREVIEW_SCALE)
         .setPosition(middle - (map.width * PREVIEW_SCALE) / 2, top + 13);
-      drawPreview(picture, map);
+      drawMapPreview(picture, map);
       const name = label(scene, middle, top + 210, 30, map.name).setDepth(21);
       return { id: map.id, button, extras: [picture, name] };
     });
@@ -44,18 +43,4 @@ export class MapPicker {
   private cardX(index: number): number {
     return this.x + (index - (MAPS.length - 1) / 2) * CARD.step;
   }
-}
-
-/** In map units. Shapes are larger than in the game, so that they can still be recognised. */
-function drawPreview(g: Phaser.GameObjects.Graphics, map: MapData): void {
-  g.fillStyle(COLOR.floor, 1).fillRect(0, 0, map.width, map.height);
-  g.fillStyle(COLOR.white, 0.25).fillCircle(map.site.x, map.site.y, map.site.r);
-  g.lineStyle(12, COLOR.white, 0.9).strokeCircle(map.site.x, map.site.y, map.site.r);
-  drawWalls(g, map);
-  g.fillStyle(COLOR.danger, 1);
-  for (const { x, y } of map.guards) {
-    const s = 38;
-    g.fillTriangle(x - s, y, x + s, y, x, y - s).fillTriangle(x - s, y, x + s, y, x, y + s);
-  }
-  g.fillStyle(0x38b6ff, 1).fillCircle(map.spawn.x, map.spawn.y, 34);
 }

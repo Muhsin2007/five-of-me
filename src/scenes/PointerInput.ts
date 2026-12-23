@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { HUD } from '../config';
 import type { MapData } from '../maps/types';
 import type { Input } from '../sim/types';
 
@@ -43,6 +44,7 @@ export class PointerInput {
 
   /** Input for one tick. `self` is where the character stands. */
   read(self: { readonly x: number; readonly y: number }): Input {
+    if (overPause(this.pointer())) return { x: Math.round(self.x), y: Math.round(self.y), fire: false };
     const fire = this.firing();
     const at = this.steering || fire ? this.pointer() : self;
     return {
@@ -60,7 +62,7 @@ export class PointerInput {
     const { mousePointer, pointer2 } = this.plugin;
     const pressed = this.touch ? pointer2.isDown : mousePointer.leftButtonDown();
     if (!pressed) this.muted = false;
-    return pressed && !this.muted;
+    return pressed && !this.muted && !overPause(this.touch ? pointer2 : mousePointer);
   }
 
   private onMove(pointer: Phaser.Input.Pointer): void {
@@ -71,10 +73,20 @@ export class PointerInput {
   private onDown(pointer: Phaser.Input.Pointer): void {
     this.touch = pointer.wasTouch;
     // A new press may shoot. The click that starts a run is muted right after this, by begin().
-    if (this.touch ? pointer === this.plugin.pointer2 : pointer.button === 0) this.muted = false;
+    // A press on the pause button never shoots, not even when it is dragged off the button.
+    if (this.touch ? pointer === this.plugin.pointer2 : pointer.button === 0) this.muted = overPause(pointer);
     // A finger that lands is a destination, just like a moved cursor.
     if (this.touch && pointer === this.pointer()) this.steering = true;
   }
+}
+
+/** A little more than the button, so that its edge is safe too. */
+const PAUSE_MARGIN = 6;
+
+function overPause({ x, y }: { readonly x: number; readonly y: number }): boolean {
+  const { pause } = HUD;
+  return x >= pause.x - PAUSE_MARGIN && x <= pause.x + pause.w + PAUSE_MARGIN
+    && y >= pause.y - PAUSE_MARGIN && y <= pause.y + pause.h + PAUSE_MARGIN;
 }
 
 function clamp(value: number, max: number): number {

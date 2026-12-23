@@ -1,9 +1,19 @@
 import Phaser from 'phaser';
+import { audio, connectAudio } from './audio';
+import { loadDefaultMap } from './booth/defaultMap';
 import { Board } from './board/Board';
+import { checkForUpdates } from './pwa';
+import { AdminScene } from './scenes/AdminScene';
 import { BoardScene } from './scenes/BoardScene';
+import { IntroScene } from './scenes/IntroScene';
+import { LossScene } from './scenes/LossScene';
+import { MapsScene } from './scenes/MapsScene';
+import { MenuScene } from './scenes/MenuScene';
+import { PauseScene } from './scenes/PauseScene';
 import { PlayScene } from './scenes/PlayScene';
 import { ReplayScene } from './scenes/ReplayScene';
 import { ResultsScene } from './scenes/ResultsScene';
+import type { Phase } from './scenes/RunFlow';
 import type { RunState } from './sim/run';
 
 declare global {
@@ -11,6 +21,8 @@ declare global {
     /** Dev builds only: lets browser tests look at the running game. */
     __fiveOfMe?: {
       readonly run: RunState;
+      /** What the run is doing: see RunFlow. */
+      readonly phase: Phase;
       readonly board: Board;
       /** The run that is being replayed, or null. */
       readonly replay: RunState | null;
@@ -20,14 +32,21 @@ declare global {
       readonly buttons: Record<string, { x: number; y: number }>;
       /** Visible texts of the topmost scene. */
       readonly texts: string[];
-      /** Number of objects in the play scene. It must not grow. */
+      /** Number of objects in all scenes. It must not grow. */
       readonly objects: number;
+      /** Time runs this many times faster. The simulated ticks stay the same. */
+      speed: number;
+      /** Plays instead of the mouse. */
+      autopilot: PlayScene['autopilot'];
+      /** Sounds since the page has loaded, oldest first. */
+      readonly heard: readonly string[];
+      readonly audio: typeof audio;
     };
   }
 }
 
 const board = new Board();
-const play = new PlayScene();
+const play = new PlayScene(board, loadDefaultMap());
 const replay = new ReplayScene();
 
 const game = new Phaser.Game({
@@ -47,8 +66,15 @@ const game = new Phaser.Game({
     activePointers: 2,
   },
   // Later scenes are drawn on top. Only the first one starts by itself.
-  scene: [play, new ResultsScene(board), new BoardScene(board), replay],
+  scene: [
+    play, new IntroScene(), new MenuScene(board), new MapsScene(), new LossScene(board), new ResultsScene(board),
+    new BoardScene(board), replay, new PauseScene(), new AdminScene(board),
+  ],
 });
+
+connectAudio();
+game.events.on(Phaser.Core.Events.STEP, () => audio.update());
+checkForUpdates();
 
 if (import.meta.env.DEV) {
   // Imported only here, so that the panel is not part of the production build.
@@ -57,9 +83,17 @@ if (import.meta.env.DEV) {
   const active = (): Phaser.Scene[] => game.scene.getScenes(true);
   const visible = (scene: Phaser.Scene | undefined): Phaser.GameObjects.GameObject[] =>
     (scene?.children.list ?? []).filter((o) => (o as Phaser.GameObjects.Rectangle).visible);
+  const heard: string[] = [];
+  audio.onPlay = (cue) => {
+    heard.push(cue);
+    if (heard.length > 500) heard.shift();
+  };
   window.__fiveOfMe = {
     get run() {
       return play.run;
+    },
+    get phase() {
+      return play.flow.phase;
     },
     board,
     get replay() {
@@ -82,7 +116,21 @@ if (import.meta.env.DEV) {
         .filter((text) => text !== '');
     },
     get objects() {
-      return play.children.list.length;
+      return game.scene.scenes.reduce((sum, scene) => sum + scene.children.list.length, 0);
     },
+    get speed() {
+      return play.flow.speed;
+    },
+    set speed(value) {
+      play.flow.speed = value;
+    },
+    get autopilot() {
+      return play.autopilot;
+    },
+    set autopilot(value) {
+      play.autopilot = value;
+    },
+    heard,
+    audio,
   };
 }

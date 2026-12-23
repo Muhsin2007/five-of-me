@@ -1,19 +1,17 @@
 import Phaser from 'phaser';
 import type { Board } from '../board/Board';
-import { DEFAULT_NICK, NICK_CHARS, isBlockedNick } from '../board/nick';
+import { NICK_CHARS, isBlockedNick } from '../board/nick';
 import { placeAmong, playedOn } from '../board/ranking';
-import { recordRun, verifyRun } from '../board/record';
 import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
-import { isTuned } from '../config';
+import { getMap } from '../maps';
 import { Button } from '../render/Button';
 import { fitText } from '../render/fit';
 import { label } from '../render/label';
 import { COLOR } from '../render/palette';
-import type { RunState } from '../sim/run';
 import { ClickLock } from './ClickLock';
-import type { BoardData, ResultsData } from './navigation';
-import type { PlayScene } from './PlayScene';
+import type { FinishedRun } from './FinishedRun';
+import { leaveTo, open, startRun, type BoardData, type FinishedData } from './navigation';
 
 const KEYS_PER_ROW = 12;
 const KEY = 80;
@@ -23,6 +21,7 @@ const FIELD_WIDTH = 900;
 /** The end of a run: the result, the place of today and the nick. */
 export class ResultsScene extends Phaser.Scene {
   private nick = '';
+  private finished!: FinishedRun;
   private lock!: ClickLock;
   private field!: Phaser.GameObjects.Text;
   private message!: Phaser.GameObjects.Text;
@@ -32,22 +31,17 @@ export class ResultsScene extends Phaser.Scene {
     super('results');
   }
 
-  create({ run }: ResultsData): void {
+  create({ finished }: FinishedData): void {
     this.nick = '';
+    this.finished = finished;
     this.lock = new ClickLock(this);
     const { width, height } = this.scale;
     this.add.rectangle(width / 2, height / 2, width, height, COLOR.shade, 0.8);
 
-    let verified: Run;
-    try {
-      verified = verifyRun(recordRun(run, { createdAt: Date.now(), source: 'player' }));
-    } catch (error) {
-      console.warn('The run did not pass verification.', error);
-      this.showRejected(run);
-      return;
-    }
-    this.showResult(verified, run.map.guards.length);
-    this.showPicker(verified);
+    const { record, mapId } = finished;
+    if (!record) return this.showRejected();
+    this.showResult(record, getMap(mapId).guards.length);
+    this.showPicker();
   }
 
   private showResult(run: Run, guards: number): void {
@@ -57,7 +51,7 @@ export class ResultsScene extends Phaser.Scene {
     label(this, middle, 200, 54, `You are #${place} of ${of} today`, '#ffe14a').setName('place');
   }
 
-  private showPicker(run: Run): void {
+  private showPicker(): void {
     const middle = this.scale.width / 2;
     label(this, middle, 285, 32, 'Pick your nick', '#c4cbdb');
     this.add.rectangle(middle - 90, 375, FIELD_WIDTH, 100, COLOR.row).setStrokeStyle(5, 0xffe14a);
@@ -71,22 +65,27 @@ export class ResultsScene extends Phaser.Scene {
     new Button(this, middle + 460, 375, 160, 100, 'Delete', () => this.erase(), { size: 30, ready });
 
     this.message = label(this, middle, 758, 30, '', '#ffe14a').setName('message');
-    new Button(this, middle - 180, 825, 300, 84, 'Skip', () => this.save(run, DEFAULT_NICK), { ready });
-    this.saveButton = new Button(this, middle + 180, 825, 300, 84, 'Save', () => this.save(run, this.nick), {
+    const at = (column: number): number => middle + (column - 1.5) * 310;
+    // Leaving means the same as Skip: the result counts under the default nick.
+    const leave = (go: () => void) => () => { this.finished.save(); go(); };
+    new Button(this, at(0), 825, 280, 84, 'Main menu', leave(() => leaveTo(this, 'menu')), { ready });
+    new Button(this, at(1), 825, 280, 84, 'Play again', leave(() => startRun(this, this.finished.mapId)), { ready });
+    new Button(this, at(2), 825, 280, 84, 'Skip', () => this.save(), { ready });
+    this.saveButton = new Button(this, at(3), 825, 280, 84, 'Save', () => this.save(this.nick), {
       fill: COLOR.own, hover: COLOR.ownHover, ready: () => ready() && this.canSave(),
     });
     // Typing on a keyboard works too, but is never needed.
-    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.onKey(event, run));
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.onKey(event));
     this.showNick();
   }
 
-  private onKey(event: KeyboardEvent, run: Run): void {
+  private onKey(event: KeyboardEvent): void {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     // Otherwise Safari leaves the page on Backspace, and Firefox opens its search on some characters.
     if (event.key === 'Backspace' || event.key.length === 1) event.preventDefault();
     if (!this.lock.isOpen()) return;
     if (event.key === 'Backspace') this.erase();
-    else if (event.key === 'Enter' && !event.repeat && this.canSave()) this.save(run, this.nick);
+    else if (event.key === 'Enter' && !event.repeat && this.canSave()) this.save(this.nick);
     else {
       // The code finds the letter on a keyboard set to another alphabet.
       const typed = [event.key.toUpperCase(), event.code.replace(/^(Key|Digit)/, '')];
@@ -99,14 +98,15 @@ export class ResultsScene extends Phaser.Scene {
     return this.nick !== '' && !isBlockedNick(this.nick);
   }
 
-  private showRejected(run: RunState): void {
-    const mapId = run.map.id;
+  private showRejected(): void {
+    const { mapId, practice } = this.finished;
     const middle = this.scale.width / 2;
-    const text = run.practice ? 'This was a practice run, so it was not saved.' : 'This run could not be verified, so it was not saved.';
+    const text = practice ? 'This was a practice run, so it was not saved.' : 'This run could not be verified, so it was not saved.';
     label(this, middle, 360, 52, text).setName('message');
     const ready = this.lock.isOpen;
-    new Button(this, middle - 180, 520, 300, 84, 'Leaderboard', () => this.openBoard({ mapId, ownId: null }), { ready });
-    new Button(this, middle + 180, 520, 300, 84, 'Play again', () => this.playAgain(), {
+    new Button(this, middle - 330, 520, 300, 84, 'Main menu', () => leaveTo(this, 'menu'), { ready });
+    new Button(this, middle, 520, 300, 84, 'Leaderboard', () => this.openBoard({ mapId, ownId: null }), { ready });
+    new Button(this, middle + 330, 520, 300, 84, 'Play again', () => startRun(this, mapId), {
       fill: COLOR.own, hover: COLOR.ownHover, ready,
     });
   }
@@ -128,22 +128,13 @@ export class ResultsScene extends Phaser.Scene {
     this.saveButton.setAlpha(this.canSave() ? 1 : 0.4);
   }
 
-  private save(run: Run, nick: string): void {
-    if (isTuned()) {
-      this.message.setText('Reset the tuning values first');
-      return;
-    }
-    // The board verifies the run once more before it keeps it.
-    const { run: saved } = this.board.add({ ...run, nick });
-    this.openBoard({ mapId: saved.mapId, ownId: saved.id });
+  private save(nick?: string): void {
+    const saved = this.finished.save(nick);
+    if (saved) this.openBoard({ mapId: saved.mapId, ownId: saved.id });
+    else this.message.setText('Reset the tuning values first');
   }
 
   private openBoard(data: BoardData): void {
-    this.scene.start('board', data);
-  }
-
-  private playAgain(): void {
-    this.scene.stop();
-    (this.scene.get('play') as PlayScene).startRun();
+    open(this, { key: 'board', data });
   }
 }

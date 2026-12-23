@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { Board } from '../board/Board';
-import { boardRows, playedOn, type Row } from '../board/ranking';
+import { boardRows, playedOn, winsToBeat, type Row } from '../board/ranking';
 import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
 import { MAPS, getMap } from '../maps';
@@ -9,8 +9,7 @@ import { fitText } from '../render/fit';
 import { label } from '../render/label';
 import { COLOR } from '../render/palette';
 import { ClickLock } from './ClickLock';
-import type { BoardData, ReplayData, Tab } from './navigation';
-import type { PlayScene } from './PlayScene';
+import { beatChampion, leaveTo, open, startRun, type BoardData, type ReplayData, type Tab } from './navigation';
 
 const TABS: readonly { tab: Tab; text: string }[] = [
   { tab: 'today', text: 'Today' },
@@ -61,19 +60,28 @@ export class BoardScene extends Phaser.Scene {
   private showMap(mapId: string): void {
     this.view = { ...this.view, mapId };
     const { ownId } = this.view;
-    const own = this.own = ownId === null ? undefined : this.board.runs(mapId).find((run) => run.id === ownId);
+    this.own = ownId === null ? undefined : this.board.runs(mapId).find((run) => run.id === ownId);
     this.title.setText(`LEADERBOARD - ${getMap(mapId).name}`);
 
     this.actions.forEach((button) => button.destroy());
-    const middle = this.scale.width / 2;
-    const ready = this.lock.isOpen;
-    this.actions = [
-      new Button(this, own ? middle + 190 : middle, 835, 340, 84, own ? 'Play again' : 'Play', () => this.play(), {
-        fill: COLOR.own, hover: COLOR.ownHover, ready,
-      }),
-    ];
-    if (own) this.actions.push(new Button(this, middle - 190, 835, 340, 84, 'Watch replay', () => this.watch(own), { ready }));
+    this.showActions();
     this.show();
+  }
+
+  private showActions(): void {
+    const { own, view: { mapId } } = this;
+    const main = { fill: COLOR.own, hover: COLOR.ownHover };
+    const actions = [
+      { text: 'Main menu', onClick: () => leaveTo(this, 'menu') },
+      ...(own ? [{ text: 'Watch replay', onClick: () => this.watch(own) }] : []),
+      ...(winsToBeat(this.board.runs(mapId)).length > 0
+        ? [{ text: 'Beat the champion', onClick: () => beatChampion(this, mapId) }] : []),
+      { text: own ? 'Play again' : 'Play', onClick: () => startRun(this, mapId), ...main },
+    ];
+    this.actions = actions.map(({ text, onClick, ...colors }, i) =>
+      new Button(this, this.scale.width / 2 + (i - (actions.length - 1) / 2) * 365, 835, 345, 84, text, onClick, {
+        ...colors, size: 36, ready: this.lock.isOpen,
+      }));
   }
 
   override update(): void {
@@ -143,12 +151,8 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private watch(run: Run): void {
-    const data: ReplayData = { run, back: { ...this.view, tab: this.tab ?? undefined } };
-    this.scene.start('replay', data);
-  }
-
-  private play(): void {
-    this.scene.stop();
-    (this.scene.get('play') as PlayScene).startRun(this.view.mapId);
+    const back: BoardData = { ...this.view, tab: this.tab ?? undefined };
+    const data: ReplayData = { run, next: { key: 'board', data: back }, caption: `REPLAY  ${run.nick}` };
+    open(this, { key: 'replay', data });
   }
 }

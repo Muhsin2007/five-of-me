@@ -5,6 +5,7 @@ import { rayWalls } from '../sim/geometry';
 import type { SimState } from '../sim/types';
 import { COLOR, DEPTH, FONT, memberColor } from './palette';
 import type { Pose, Poses } from './poses';
+import type { Aim, World, WorldFrame } from './World';
 
 const CONE_RAYS = 40;
 const RING_START = -Math.PI / 2;
@@ -12,15 +13,8 @@ const RING_START = -Math.PI / 2;
 const guardSize = (): number => SIM.guardRadius + 6;
 const GRID_STEP = 100;
 
-/** Where the live player aims, or null when there is nothing to show. */
-export interface Aim {
-  readonly x: number;
-  readonly y: number;
-  readonly fire: boolean;
-}
-
-/** Draws the map, the site and the units. */
-export class WorldView {
+/** Draws the map, the site and the units with plain shapes. Scenes use it through World.ts only. */
+export class WorldView implements World {
   private readonly floor: Phaser.GameObjects.Graphics;
   private readonly walls: Phaser.GameObjects.Graphics;
   private readonly ground: Phaser.GameObjects.Graphics;
@@ -46,14 +40,16 @@ export class WorldView {
     for (const part of [this.floor, this.walls, this.ground, this.units, ...this.numbers]) part.destroy();
   }
 
-  /** `live` is the index of the player. */
-  draw(sim: SimState, poses: Poses, live: number, aim: Aim | null): void {
+  draw({ sim, poses, live, aim, ghost }: WorldFrame): void {
     this.ground.clear();
     this.units.clear();
     sim.guards.forEach((g, i) => {
       if (g.alive) this.drawCone(poses.guards[i]!, g.mode === 'locked');
     });
     this.drawSite(sim);
+    ghost?.sim.members.forEach((m, i) => {
+      if (m.alive) this.drawOutline(ghost.poses.members[i]!);
+    });
     if (aim) this.drawAim(poses.members[live]!, aim);
     sim.members.forEach((m, i) => {
       if (!m.alive) this.drawFallen(poses.members[i]!, memberColor(i));
@@ -119,6 +115,13 @@ export class WorldView {
       .lineBetween(p.x + ux * start, p.y + uy * start, p.x + ux * reach, p.y + uy * reach)
       .fillStyle(COLOR.white, alpha + 0.15)
       .fillCircle(p.x + ux * reach, p.y + uy * reach, 5);
+  }
+
+  /** A member of the champion's team: no fill and no number, so nobody takes it for a teammate. */
+  private drawOutline(p: Pose): void {
+    const r = SIM.memberRadius;
+    this.ground.lineStyle(3, COLOR.white, 0.45).strokeCircle(p.x, p.y, r);
+    this.ground.lineBetween(p.x + p.dirX * r, p.y + p.dirY * r, p.x + p.dirX * (r + 9), p.y + p.dirY * (r + 9));
   }
 
   private drawFallen(p: Pose, color: number): void {
@@ -196,7 +199,21 @@ function drawFloor(g: Phaser.GameObjects.Graphics, map: MapData): void {
   for (let y = GRID_STEP; y < map.height; y += GRID_STEP) g.lineBetween(0, y, map.width, y);
 }
 
-export function drawWalls(g: Phaser.GameObjects.Graphics, map: MapData): void {
+function drawWalls(g: Phaser.GameObjects.Graphics, map: MapData): void {
   g.fillStyle(COLOR.wall, 1);
   for (const w of map.walls) g.fillRect(w.x, w.y, w.w, w.h);
+}
+
+/** In map units. Shapes are larger than in the game, so that they can still be recognised. */
+export function drawMapPreview(g: Phaser.GameObjects.Graphics, map: MapData): void {
+  g.fillStyle(COLOR.floor, 1).fillRect(0, 0, map.width, map.height);
+  g.fillStyle(COLOR.white, 0.25).fillCircle(map.site.x, map.site.y, map.site.r);
+  g.lineStyle(12, COLOR.white, 0.9).strokeCircle(map.site.x, map.site.y, map.site.r);
+  drawWalls(g, map);
+  g.fillStyle(COLOR.danger, 1);
+  for (const { x, y } of map.guards) {
+    const s = 38;
+    g.fillTriangle(x - s, y, x + s, y, x, y - s).fillTriangle(x - s, y, x + s, y, x, y + s);
+  }
+  g.fillStyle(memberColor(0), 1).fillCircle(map.spawn.x, map.spawn.y, 34);
 }

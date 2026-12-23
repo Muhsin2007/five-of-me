@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
+import { HUD } from '../src/config';
 import { PointerInput } from '../src/scenes/PointerInput';
 import { makeMap } from './helpers';
 
@@ -77,6 +78,35 @@ describe('mouse input', () => {
     const { plugin, fires } = setup();
     plugin.press(plugin.mousePointer, 2);
     expect(fires()).toBe(false);
+  });
+});
+
+describe('the pause button', () => {
+  const { x, y, w, h } = HUD.pause;
+  const middle = [x + w / 2, y + h / 2] as const;
+
+  it('stops the character and its fire while the cursor is over it', () => {
+    const { plugin, input } = setup();
+    plugin.move(plugin.mousePointer, 300, 300);
+    plugin.press(plugin.mousePointer);
+    expect(input.read(SELF)).toEqual({ x: 300, y: 300, fire: true });
+    plugin.move(plugin.mousePointer, ...middle);
+    expect(input.read(SELF)).toEqual({ ...SELF, fire: false });
+    plugin.move(plugin.mousePointer, x - 60, y + h + 60);
+    expect(input.read(SELF)).toMatchObject({ x: x - 60, y: y + h + 60 });
+  });
+
+  it('never shoots with a press that began on it, also after the cursor has left it', () => {
+    const { plugin, fires } = setup();
+    plugin.move(plugin.mousePointer, ...middle);
+    plugin.press(plugin.mousePointer);
+    expect(fires()).toBe(false);
+    plugin.move(plugin.mousePointer, 300, 300);
+    expect([fires(), fires()]).toEqual([false, false]);
+    plugin.mousePointer.isDown = false;
+    expect(fires()).toBe(false);
+    plugin.press(plugin.mousePointer);
+    expect(fires()).toBe(true);
   });
 });
 
