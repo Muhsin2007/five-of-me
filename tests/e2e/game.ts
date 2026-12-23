@@ -27,6 +27,28 @@ export async function skipIntro(page: Page): Promise<void> {
     if ((await scenes(page))?.includes('intro')) await page.mouse.click(at.x, at.y);
     expect(await scenes(page)).toEqual(['play', 'menu']);
   }).toPass();
+  await stayAwake(page);
+}
+
+/**
+ * A visitor who never stops touching the mouse. Tests often watch for longer
+ * than the game waits for an input, above all on a slow computer.
+ */
+export async function stayAwake(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const own = window as unknown as { awake?: number };
+    own.awake ??= window.setInterval(() => window.__fiveOfMe?.touch(), 500);
+  });
+}
+
+/** The visitor walks away now. */
+export async function walkAway(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const own = window as unknown as { awake?: number | undefined };
+    clearInterval(own.awake);
+    own.awake = undefined;
+    window.__fiveOfMe!.touch();
+  });
 }
 
 export function scenes(page: Page): Promise<string[] | undefined> {
@@ -52,6 +74,7 @@ export async function moveTo(page: Page, x: number, y: number): Promise<void> {
 
 /** One click on Play in the menu. */
 export async function startByClick(page: Page): Promise<void> {
+  await stayAwake(page);
   await clickButton(page, 'Play');
   await waitForScenes(page, ['play']);
   await expect.poll(() => tick(page)).toBeGreaterThan(0);

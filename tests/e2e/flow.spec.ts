@@ -15,7 +15,7 @@ test('from the title to the leaderboard and back, with the mouse only and no req
     if (/^https?:/.test(request.url()) && !request.url().startsWith(baseURL!)) elsewhere.push(request.url());
   });
   await open(page);
-  expect(await texts(page)).toEqual(expect.arrayContaining(['You are the whole team.', 'Play', 'Maps', 'Leaderboard', 'DEMO']));
+  expect(await texts(page)).toEqual(expect.arrayContaining(['You are the whole team.', 'Play', 'Maps', 'Leaderboard', 'Settings', 'DEMO']));
 
   // One click plays.
   await startByClick(page);
