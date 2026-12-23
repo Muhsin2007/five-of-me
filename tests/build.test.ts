@@ -18,7 +18,7 @@ it('the production build contains neither the tuning panel nor the test hook', a
   if (!('output' in result)) throw new Error('Expected one build');
   const files = result.output.map((file) => ({ name: file.fileName, text: file.type === 'chunk' ? file.code : String(file.source) }));
   // The build is the whole game...
-  expect(files.some(({ text }) => text.includes('Click to start'))).toBe(true);
+  expect(files.some(({ text }) => text.includes('You are the whole team.'))).toBe(true);
   // ...without the tools.
   for (const { name, text } of files) {
     for (const tool of [...PANEL, HOOK]) expect(text.includes(tool), `${tool} in ${name}`).toBe(false);
