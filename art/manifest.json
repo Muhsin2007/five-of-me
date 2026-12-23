@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "madeWith": "Blender 5.3, modelled by script with Claude",
+  "unit": "1 map unit = 2 px for units, floor and walls",
+  "facing": "Every top-view unit looks to the right (+x). Rotate the picture by the facing angle.",
+  "members": {
+    "size": [320, 320], "mapSize": [160, 160], "anchor": [0.5, 0.5],
+    "files": ["member-1.png", "member-2.png", "member-3.png", "member-4.png", "member-5.png"],
+    "colors": ["#38b6ff", "#ffe14a", "#3ddc84", "#b98aff", "#ff9f2e"],
+    "muzzle": [44, 7.5]
+  },
+  "enemies": {
+    "size": [320, 320], "mapSize": [160, 160], "anchor": [0.5, 0.5],
+    "sentry": { "file": "enemy-sentry.png", "muzzle": [42, 0] },
+    "shield": { "file": "enemy-shield.png", "muzzle": [33, 0] },
+    "sniper": { "file": "enemy-sniper.png", "muzzle": [69, 0] },
+    "scout": { "file": "enemy-scout.png" }
+  },
+  "portraits": {
+    "size": [512, 512],
+    "members": ["portrait-member-1.png", "portrait-member-2.png", "portrait-member-3.png", "portrait-member-4.png", "portrait-member-5.png"],
+    "enemies": { "sentry": "portrait-sentry.png", "shield": "portrait-shield.png", "sniper": "portrait-sniper.png", "scout": "portrait-scout.png" }
+  },
+  "floor": { "files": ["floor-a.png", "floor-b.png"], "size": [200, 200], "mapSize": [100, 100] },
+  "wall": { "file": "wall.png", "size": [128, 128], "nineSliceCornerPx": 28, "cornerMapUnits": 14 },
+  "site": { "file": "site.png", "size": [480, 480], "circleRadiusPx": 200 },
+  "title": { "background": "title-background.webp", "size": [1600, 900], "logo": "logo.png", "freeArea": "The left 600 px are empty for the logo and the menu." }
+}
