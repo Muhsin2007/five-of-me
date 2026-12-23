@@ -10,6 +10,7 @@ import { openLastRound, resimulate } from '../src/replay/resimulate';
 import { createRun, isLiveAlive, nextRound, stepRun } from '../src/sim/run';
 import type { Input } from '../src/sim/types';
 import { ScriptedRun, go, guardAt, makeMap } from './helpers';
+import winningRuns from './winning-runs.json';
 
 const MAP = MAPS[0]!;
 const RUNS = Array.from({ length: 20 }, (_, i) => {
@@ -190,11 +191,15 @@ it('rejects a won run whose winning round is swapped with the first', () => {
 describe('demo runs', () => {
   const demos = loadDemoRuns();
 
-  it('are ten, each with its own id and nick', () => {
-    expect(demos).toHaveLength(10);
-    expect(demos.filter((run) => run.won)).toHaveLength(8);
-    expect(new Set(demos.map((run) => run.id)).size).toBe(10);
-    expect(new Set(demos.map((run) => run.nick)).size).toBe(10);
+  it.each(MAPS.map((map) => map.id))('are five on %s: a win of every team size from 2 to 5, and a loss', (mapId) => {
+    const runs = demos.filter((run) => run.mapId === mapId);
+    expect(runs.map((run) => (run.won ? run.members : 'lost')).sort()).toEqual([2, 3, 4, 5, 'lost']);
+  });
+
+  it('are fifteen, each with its own id and nick', () => {
+    expect(demos).toHaveLength(15);
+    expect(new Set(demos.map((run) => run.id)).size).toBe(15);
+    expect(new Set(demos.map((run) => run.nick)).size).toBe(15);
   });
 
   it.each(demos.map((run) => [run.nick, run] as const))('%s is labelled, has a fair nick and passes', (nick, run) => {
@@ -211,5 +216,19 @@ describe('demo runs', () => {
       const text = JSON.stringify(packRun(run));
       expect(unpackRun(JSON.parse(text) as PackedRun), run.id).toEqual(run);
     }
+  });
+});
+
+describe('every map can be won', () => {
+  // Recorded by the bot of scripts/demo-runs.ts, not by a person.
+  const wins = (winningRuns as PackedRun[]).map(unpackRun);
+
+  it.each(MAPS.map((map) => [map.id, map] as const))('the recorded run on %s wins again', (mapId, map) => {
+    const run = wins.find((r) => r.mapId === mapId)!;
+    expect(run.simVersion).toBe(SIM.version);
+    const replayed = resimulate(map, decodeRun(run));
+    expect(replayed.sim.outcome).toBe('won');
+    expect(replayed.round).toBeLessThanOrEqual(5);
+    expect([replayed.round, replayed.sim.tick]).toEqual([run.members, run.timeTicks]);
   });
 });

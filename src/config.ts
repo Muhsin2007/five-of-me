@@ -8,7 +8,7 @@
  */
 export const SIM = {
   /** Bump whenever simulation behaviour or any number in this block changes. */
-  version: 1,
+  version: 2,
   tickRate: 60,
   roundTicks: 720,
   maxMembers: 5,
@@ -30,12 +30,12 @@ export const SIM = {
   /** Half angle 12 degrees: cone in which an outliving clone auto-fires. */
   holdConeCos: 0.9781476007338057,
 
-  guardRadius: 18,
+  guardRadius: 22,
   guardVisionRange: 430,
   /** Half angle 35 degrees. */
   guardConeCos: 0.8191520442889918,
   /** Lock-on time: the aiming line is visible this long before the shot. */
-  guardAimTicks: 30,
+  guardAimTicks: 36,
   /** After losing or killing a target, keep watching that direction this long. */
   guardLingerTicks: 45,
   /** Turn speed 3 degrees per tick, as cosine and sine. */
@@ -52,4 +52,10 @@ export const FLOW = {
   transitionMs: 1100,
   /** A frame longer than this counts as a stall: missed time is dropped. */
   maxFrameMs: 100,
+} as const;
+
+/** Areas of the screen that the timer and the counters need. No wall may be under them. */
+export const HUD = {
+  timer: { x: 690, y: 6, w: 220, h: 84 },
+  counters: { x: 16, y: 10, w: 380, h: 50 },
 } as const;

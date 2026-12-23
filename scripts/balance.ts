@@ -15,11 +15,13 @@ function probe(map: MapData, skill: Skill, runs: number): void {
   const random = makeRandom(20260112);
   const wins = [0, 0, 0, 0, 0];
   const seconds: number[] = [];
+  const ways: Record<string, number> = {};
   for (let n = 0; n < runs; n++) {
-    const run = playRun(map, skill, random);
+    const { run, route } = playRun(map, skill, random);
     if (run.sim.outcome === 'won') {
       wins[run.round - 1]! += 1;
       seconds.push(run.sim.tick / SIM.tickRate);
+      ways[route] = (ways[route] ?? 0) + 1;
     }
   }
   seconds.sort((a, b) => a - b);
@@ -30,6 +32,8 @@ function probe(map: MapData, skill: Skill, runs: number): void {
     `${map.id.padEnd(14)} ${skill.name.padEnd(8)} total ${((total / runs) * 100).toFixed(1)}%`
     + `  won with 1..5: ${share}  median win ${median} s  best ${seconds[0]?.toFixed(2) ?? '-'} s`,
   );
+  const byRoute = Object.entries(ways).sort((a, b) => b[1] - a[1]);
+  console.log(`${' '.repeat(24)}won by: ${byRoute.map(([way, n]) => `${way} ${Math.round((n / total) * 100)}%`).join(', ')}`);
 }
 
 const override: unknown = JSON.parse(process.argv[2] ?? '{}');

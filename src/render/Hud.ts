@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { SIM } from '../config';
+import { HUD, SIM } from '../config';
 import type { RunState } from '../sim/run';
 import { COLOR, DEPTH, FONT } from './palette';
 import type { Pose } from './poses';
@@ -23,7 +23,8 @@ export class Hud {
   ) {
     const middle = width / 2;
     const plate = scene.add.graphics().setDepth(DEPTH.hud);
-    plate.fillStyle(COLOR.shade, 0.6).fillRoundedRect(middle - 110, 6, 220, 84, 18);
+    const { timer, counters } = HUD;
+    plate.fillStyle(COLOR.shade, 0.6).fillRoundedRect(timer.x, timer.y, timer.w, timer.h, 18);
 
     const text = (x: number, y: number, size: number, depth: number): Phaser.GameObjects.Text =>
       scene.add
@@ -33,9 +34,9 @@ export class Hud {
         })
         .setDepth(depth);
 
-    this.timer = text(middle, 48, 76, DEPTH.hud).setOrigin(0.5);
-    this.speed = text(middle + 126, 48, 40, DEPTH.hud).setOrigin(0, 0.5).setText('3x');
-    this.status = text(24, 18, 30, DEPTH.hud);
+    this.timer = text(timer.x + timer.w / 2, timer.y + timer.h / 2, 76, DEPTH.hud).setOrigin(0.5);
+    this.speed = text(timer.x + timer.w + 16, timer.y + timer.h / 2, 40, DEPTH.hud).setOrigin(0, 0.5).setText('3x');
+    this.status = text(counters.x + 8, counters.y + counters.h / 2, 30, DEPTH.hud).setOrigin(0, 0.5);
     this.prompt = text(0, 0, 34, DEPTH.hud).setOrigin(0, 0.5);
     this.shade = scene.add.graphics().setDepth(DEPTH.overlay);
     this.title = text(middle, height / 2 - 34, 84, DEPTH.overlayText).setOrigin(0.5);

@@ -31,7 +31,8 @@ class FakeStorage implements RunStorage {
 const open = (storage: RunStorage) => async (): Promise<RunStorage> => storage;
 const broken = async (): Promise<never> => { throw new Error('No storage today'); };
 const idsOf = (runs: Run[]): string[] => runs.map((run) => run.id).sort();
-const ids = (board: Board): string[] => idsOf(board.runs(MAP.id));
+/** Everything on the board, whatever the map. */
+const ids = (board: Board): string[] => idsOf(MAPS.flatMap((map) => board.runs(map.id)));
 
 let warn: MockInstance<typeof console.warn>;
 let expectedWarnings: number;
@@ -217,7 +218,7 @@ describe('storage that is slow or loses its connection', () => {
 
   it('opens storage once more when a save fails, and goes on with the new connection', async () => {
     const second = new FakeStorage();
-    const opening = inTurn(open({ load: async () => [C], save: broken }), open(second));
+    const opening = inTurn(open({ load: async (mapId) => (mapId === C.mapId ? [C] : []), save: broken }), open(second));
     const board = new Board(opening, []);
     await board.add(A).stored;
     await board.add(B).stored;
@@ -231,7 +232,7 @@ describe('storage that is slow or loses its connection', () => {
     ['opening', broken], ['saving', open({ load: async () => [], save: broken })],
   ])('gives up, but keeps every run, when %s fails the second time', async (_, again) => {
     expectedWarnings = 1;
-    const opening = inTurn(open({ load: async () => [C], save: broken }), again);
+    const opening = inTurn(open({ load: async (mapId) => (mapId === C.mapId ? [C] : []), save: broken }), again);
     const board = new Board(opening, []);
     await board.ready;
     expect(board.persistent).toBe(true);

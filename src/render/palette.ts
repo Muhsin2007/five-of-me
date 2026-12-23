@@ -25,15 +25,15 @@ export function memberColor(index: number): number {
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-/** Drawing order of the layers. */
+/** Drawing order of the layers. Units walk in front of the timer, so nobody can disappear behind it. */
 export const DEPTH = {
   floor: 0,
   ground: 1,
   walls: 2,
-  units: 3,
-  numbers: 4,
-  effects: 5,
-  hud: 6,
+  hud: 3,
+  units: 4,
+  numbers: 5,
+  effects: 6,
   overlay: 7,
   overlayText: 8,
 } as const;
