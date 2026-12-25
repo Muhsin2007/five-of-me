@@ -27,6 +27,9 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-23 | M5, part B: Shield, Sniper and Scout with rules, drawing, sounds and tests | Claude Code (in the Claude desktop app) | New rules in the simulation, but the three present maps have Sentries only and give the same results as before. `SIM.version` is still 2 | The browser tests found that the longer tuning panel covered a button of the game. Fixed in the panel, not in the test |
 | 2026-12-23 | M5, part C: two sites, nine levels, Challenge and Free Play, progress on the device, booth mode, tests | Claude Code (in the Claude desktop app) | Six new layouts, tuned with the bots. The bots walk every route of every level | A run in Firefox showed that the click that skips the introduction of an enemy also fired a shot, for as long as the button was held. Fixed in the input, with a unit test and a stricter browser test |
 | 2026-12-23 | M5, part D: balance with three bots, `SIM.version` 3, new demo runs and winning runs, final checks | Claude Code (in the Claude desktop app) | The bots know the new enemies and the two sites. Old scores disappear, as intended | Some levels could first be won in round 1 or along one route only. Their layouts were changed, not the rules |
+| 2026-12-25 | M6: version 2 pictures (one soldier, four shadows, larger figures) | Claude, with Blender | Modelled in Blender with Claude. The files are in `art/v2` | |
+| 2026-12-25 | M6, parts A and B: updates at the first visit, new look of every screen, one menu component, Barlow Condensed, tests | Claude Code (in the Claude desktop app) | Nothing in `src/sim`, the maps or the numbers of `SIM` changed. `SIM.version` is still 3, and all old runs stay valid | The browser tests described the old look in many places. They were updated to the new menus and positions, without checking less |
+| 2026-12-25 | M6, part C: instant restart, stars, near misses, targets, races, titles, level of the day, links for friends, picture of a win, tests | Claude Code (in the Claude desktop app) | Everything reads finished recordings. The rules are pure functions with unit tests. Opened links are treated as hostile and played again before anything is shown | Looking at screenshots found what the tests had missed: members who walk the same way hid each other in the picture, a long nick cut off the result on the screen of a friend, and a fix for that put dots behind every letter of the name screen. All fixed |
 
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
@@ -198,3 +201,42 @@ An honest record of which tool did what. Tools are logged only when they were re
 - Final checks: 851 unit tests passed. Browser tests in Chromium, Firefox and WebKit, 2 at a time:
   175 passed, none failed, 2 skipped (no Web Audio in the WebKit of Playwright). The build succeeded.
 - The new sounds have still not been judged by ear.
+
+## Decisions made during M6
+
+- A title is only offered on a level where a recorded run has earned it: 40 recordings, played again by a unit
+  test. Lone Wolf is missing on Two Places at Once, because one member cannot hold two sites. For Ghost on
+  Crossfire and Full House, and Pacifist on Alarm and Two Places at Once, a search of more than 100 tries each
+  found no run. That does not prove that they are impossible.
+- The bots win every level with two members or fewer, so the limits for stars are the same on every level.
+- A restart takes between 10 and 71 ms in Chromium, from the loss, the pause and the results.
+- Length of a link in characters, with an address of 37 characters. The bots walk in straight lines, which
+  packs well. The imitated hand trembles on every tick, which is probably worse than a person. No run of a
+  real person was measured.
+
+  | Rounds | Runs | Bots: shortest, median, longest | Imitated hand: shortest, median, longest |
+  |---|---|---|---|
+  | 1 | 19 | 155, 281, 341 | 791, 1174, 1511 |
+  | 2 | 3 | 466, 503, 530 | 2422, 2839, 2895 |
+  | 3 | 20 | 243, 270, 550 | 1245, 1946, 3075 |
+  | 5 | 25 | 258, 351, 817 | 1835, 3113, 4942 |
+
+- 5 of the 25 imitated runs with five rounds were longer than 4000 characters. The game then offers only the
+  picture and says why.
+- A blocked nick in a link becomes YOU and the run stays playable. A nick that nobody could type damages the link.
+- In the picture of a win, members who walk the same way have lines of different width, so all colours show.
+- Measured as in M5, on Full House with 5 members, 6 guards and a ghost, at 1600 x 900: 16.7 ms per frame on
+  average and 16.8 ms at the 99th percentile, the same as in M5. In the second of two measurements one frame
+  took 33.3 ms.
+- The offline package has 38 files and 3963 KiB. After M5 it had 35 files and 4145 KiB.
+- 984 unit tests passed. They play the winning run of every level and all 40 recordings for the titles.
+- Browser tests in Chromium, Firefox and WebKit, 2 at a time: 212 passed, 5 failed, 2 skipped (no Web Audio in
+  the WebKit of Playwright). The computer went to sleep for almost four hours in the middle. Two tests in
+  Firefox were cut off by that, and two more did not find the server right after it. All four passed twice
+  when repeated.
+- The fifth failure was real. The introduction of an enemy stayed for 3.0 s in WebKit instead of at most 2.5 s,
+  and failed again in 2 of 8 repeats, by 11 and 28 ms. The screen closes with the first frame after its time,
+  and a frame takes about 0.1 s there. It now lasts 2.2 s instead of 2.4 s, which changes only the pacing.
+  After that the test passed 10 of 10 times in WebKit and 3 of 3 in each of the others, and all tests of
+  the Challenge passed. The full run was not repeated after this change.
+- 50 runs in a row: 66 objects before and 70 after in every browser. Memory in Chromium stayed at 11.5 MB.

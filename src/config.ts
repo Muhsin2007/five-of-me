@@ -65,7 +65,7 @@ export const FLOW = {
   /** The 3-2-1 after a pause, in ms for all three numbers. */
   resumeMs: 1500,
   /** How long a new enemy is introduced. The game design allows at most 2500. */
-  meetMs: 2400,
+  meetMs: 2200,
   /** A frame longer than this counts as a stall: missed time is dropped. */
   maxFrameMs: 100,
 } as const;
