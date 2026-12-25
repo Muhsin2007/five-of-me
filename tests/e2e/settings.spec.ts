@@ -15,6 +15,12 @@ async function openSettings(page: Page): Promise<void> {
   await waitForScenes(page, ['play', 'settings']);
 }
 
+/** The visible texts, with every switch and its state in one, such as "Mute: off". */
+async function shown(page: Page): Promise<string[]> {
+  const all = await texts(page);
+  return all.map((text, i) => (/^(on|off)$/i.test(all[i + 1] ?? '') ? `${text}: ${all[i + 1]!.toLowerCase()}` : text));
+}
+
 /** Collects from now on whether the picture has shaken. Read it with `shook`. */
 async function watchShaking(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -34,18 +40,18 @@ test('settings are changed with the mouse, count at once, and survive a reload',
   await open(page);
   await openSettings(page);
   expect(await current(page)).toEqual(DEFAULTS);
-  expect(await texts(page)).toEqual(expect.arrayContaining(['50%', '80%', 'Mute: off', 'Screen shake: on', 'Fullscreen: off']));
+  expect(await shown(page)).toEqual(expect.arrayContaining(['50%', '80%', 'Mute: off', 'Screen shake: on', 'Fullscreen: off']));
 
   // Drag Music far beyond the left end, and Effects to a quarter.
-  await moveTo(page, 800, 270);
+  await moveTo(page, 800, 240);
   await page.mouse.down();
-  await moveTo(page, 700, 270);
+  await moveTo(page, 700, 240);
   await expect.poll(async () => (await levels(page) as { music: number }).music).toBeLessThan(0.5);
   await moveTo(page, 100, 600);
   await page.mouse.up();
-  await moveTo(page, 900, 270);
+  await moveTo(page, 900, 240);
   await expect.poll(() => current(page)).toEqual({ ...DEFAULTS, music: 0 });
-  await moveTo(page, 660, 370);
+  await moveTo(page, 600, 320);
   await page.mouse.down();
   await page.waitForTimeout(50);
   await page.mouse.up();
@@ -54,19 +60,19 @@ test('settings are changed with the mouse, count at once, and survive a reload',
   const changed = { music: 0, effects: 0.25, muted: true, screenShake: false };
   await expect.poll(() => current(page)).toEqual(changed);
   expect(await levels(page)).toEqual(changed);
-  await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['0%', '25%', 'Mute: on', 'Screen shake: off']));
+  await expect.poll(() => shown(page)).toEqual(expect.arrayContaining(['0%', '25%', 'Mute: on', 'Screen shake: off']));
 
   await page.reload();
   await skipIntro(page);
   expect(await current(page)).toEqual(changed);
   expect(await levels(page)).toEqual(changed);
   await openSettings(page);
-  expect(await texts(page)).toEqual(expect.arrayContaining(['0%', '25%', 'Mute: on', 'Screen shake: off']));
+  expect(await shown(page)).toEqual(expect.arrayContaining(['0%', '25%', 'Mute: on', 'Screen shake: off']));
 
   await watchShaking(page);
   await clickButton(page, 'Reset to defaults');
   await expect.poll(() => current(page)).toEqual(DEFAULTS);
-  await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['50%', '80%', 'Mute: off', 'Screen shake: on']));
+  await expect.poll(() => shown(page)).toEqual(expect.arrayContaining(['50%', '80%', 'Mute: off', 'Screen shake: on']));
   // Switching it on shows what it does.
   await clickButton(page, 'Screen shake');
   expect(await shook(page)).toBe(false);
@@ -146,9 +152,9 @@ test('without storage the settings still count, and the screen says that they ar
   await open(page);
   await openSettings(page);
   const notice = 'Storage is unavailable: settings are lost when this page closes';
-  expect(await texts(page)).not.toContain(notice);
+  expect(await shown(page)).not.toContain(notice);
   await clickButton(page, 'Mute');
-  await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['Mute: on', notice]));
+  await expect.poll(() => shown(page)).toEqual(expect.arrayContaining(['Mute: on', notice]));
   expect(await levels(page)).toMatchObject({ muted: true });
   expect(errors).toEqual([]);
 });
@@ -161,12 +167,12 @@ test('fullscreen can be switched on and off, and the game is still playable in i
   const isFull = (): Promise<boolean> => page.evaluate(() => document.fullscreenElement !== null);
   await clickButton(page, 'Fullscreen');
   await expect.poll(isFull).toBe(true);
-  await expect.poll(() => texts(page)).toContain('Fullscreen: on');
+  await expect.poll(() => shown(page)).toContain('Fullscreen: on');
   // The size of the window may have changed.
   await page.waitForTimeout(500);
   await clickButton(page, 'Fullscreen');
   await expect.poll(isFull).toBe(false);
-  await expect.poll(() => texts(page)).toContain('Fullscreen: off');
+  await expect.poll(() => shown(page)).toContain('Fullscreen: off');
   await page.waitForTimeout(500);
   await clickButton(page, 'Back');
   await waitForScenes(page, ['play', 'menu']);

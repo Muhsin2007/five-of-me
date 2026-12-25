@@ -23,21 +23,19 @@ async function openWith(page: Page, won: number, met: string[] = ['shield', 'sni
 test('a win opens the next level, one click goes on to it, and a reload keeps the progress', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  expect(await texts(page)).toContain('Level 1: First Steps');
+  expect(await texts(page)).toContain('Level 1, First Steps');
   await winLevel(page);
   expect(await progress(page)).toEqual({ won: 1, met: [], bests: ['first-steps'] });
-  // A nick that has been typed counts, even without a click on Save.
-  await page.keyboard.type('CLIMBER');
   await clickButton(page, 'Next level');
   await waitForScenes(page, ['play']);
   expect([await levelId(page), await mode(page)]).toEqual(['three-lanes', 'challenge']);
   expect(await page.evaluate(() => window.__fiveOfMe!.board.played.map((run) => [run.mapId, run.nick, run.won])))
-    .toEqual([['first-steps', 'CLIMBER', true]]);
+    .toEqual([['first-steps', 'YOU', true]]);
 
   await page.reload();
   await skipIntro(page);
   expect(await progress(page)).toEqual({ won: 1, met: [], bests: ['first-steps'] });
-  expect(await texts(page)).toContain('Level 2: Three Lanes');
+  expect(await texts(page)).toContain('Level 2, Three Lanes');
   await startByClick(page);
   expect(await levelId(page)).toBe('three-lanes');
   expect(errors).toEqual([]);
@@ -46,7 +44,7 @@ test('a win opens the next level, one click goes on to it, and a reload keeps th
 test('the leaderboard after a win also leads to the next level', async ({ page }) => {
   await open(page);
   await winLevel(page);
-  await clickButton(page, 'Skip');
+  await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
   // Another leaderboard has nothing to do with the win.
   await clickButton(page, 'Alarm');
@@ -56,7 +54,7 @@ test('the leaderboard after a win also leads to the next level', async ({ page }
   await expect.poll(() => levelId(page)).toBe('three-lanes');
 });
 
-test('a win in Free Play counts as a best result, but opens nothing', async ({ page }) => {
+test('a win of a level from the list counts as a best result, but opens nothing', async ({ page }) => {
   await open(page);
   await pickLevel(page, 'crossfire');
   await winLevel(page);
@@ -65,10 +63,12 @@ test('a win in Free Play counts as a best result, but opens nothing', async ({ p
   expect(await progress(page)).toEqual({ won: 0, met: [], bests: ['crossfire'] });
   await clickButton(page, 'Main menu');
   await waitForScenes(page, ['play', 'menu']);
-  expect(await texts(page)).toContain('Level 1: First Steps');
-  await clickButton(page, 'Free Play');
+  expect(await texts(page)).toContain('Level 1, First Steps');
+  expect(await texts(page)).toContain('1 of 9 won');
+  await clickButton(page, 'Levels');
   await waitForScenes(page, ['play', 'levels']);
-  expect(await texts(page)).toContain('Your best');
+  // The only card with a result.
+  expect((await texts(page)).filter((text) => /^\d of me, \d+\.\d\d s$/.test(text))).toHaveLength(1);
 });
 
 test('a new enemy is introduced once, for at most 2.5 s, and any click skips it', async ({ page }) => {
@@ -85,7 +85,7 @@ test('a new enemy is introduced once, for at most 2.5 s, and any click skips it'
   });
   await clickButton(page, 'Play');
   await expect.poll(() => scenes(page)).toEqual(['play', 'meet']);
-  expect(await texts(page)).toEqual(expect.arrayContaining(['SHIELD', 'Hit it from behind.']));
+  expect(await texts(page)).toEqual(expect.arrayContaining(['Shield', 'Hit it from behind.']));
   expect(await tick(page)).toBe(0);
   await waitForScenes(page, ['play']);
   const seen = await page.evaluate(() => (window as unknown as { met: number[] }).met);
@@ -125,16 +125,16 @@ test('a new enemy is introduced once, for at most 2.5 s, and any click skips it'
 test('the last level leads to the ending with all five heroes', async ({ page }) => {
   const errors = watchErrors(page);
   await openWith(page, 8);
-  expect(await texts(page)).toContain('Level 9: Two Places at Once');
+  expect(await texts(page)).toContain('Level 9, Two Places at Once');
   await winLevel(page);
   await clickButton(page, 'Next level');
   await waitForScenes(page, ['play', 'ending']);
-  expect(await texts(page)).toEqual(expect.arrayContaining(['ALL NINE LEVELS WON', 'Free Play', 'Main menu']));
+  expect(await texts(page)).toEqual(expect.arrayContaining(['All nine levels won', 'Levels', 'Main menu']));
   expect((await progress(page)).won).toBe(9);
   await clickButton(page, 'Main menu');
   await waitForScenes(page, ['play', 'menu']);
   // There is always something to play.
-  expect(await texts(page)).toContain('Level 9: Two Places at Once');
+  expect(await texts(page)).toContain('Level 9, Two Places at Once');
   await startByClick(page);
   expect(errors).toEqual([]);
 });

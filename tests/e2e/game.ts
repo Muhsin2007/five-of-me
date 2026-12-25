@@ -74,9 +74,9 @@ export async function moveTo(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.move(at.x, at.y);
 }
 
-/** From the main menu to a level in Free Play, where nothing is locked. Does not start it. */
+/** From the main menu to a level through the level screen, where nothing is locked. Does not start it. */
 export async function pickLevel(page: Page, id: string): Promise<void> {
-  await clickButton(page, 'Free Play');
+  await clickButton(page, 'Levels');
   await waitForScenes(page, ['play', 'levels']);
   // A click on the selected level would start it.
   if (await levelId(page) !== id) await clickButton(page, `level ${id}`);
@@ -168,6 +168,12 @@ export async function loseRun(page: Page): Promise<void> {
   await die(page);
   await clickButton(page, 'Continue');
   await waitForScenes(page, ['play', 'results']);
+}
+
+/** From the results to the screen that asks for a name. */
+export async function openNick(page: Page): Promise<void> {
+  await clickButton(page, 'Save my name');
+  await waitForScenes(page, ['play', 'nick']);
 }
 
 /** Lets the inputs of a demo win play the selected map. Start the run after this. */

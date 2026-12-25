@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  autopilotWins, clickButton, die, loseRun, moveTo, open, phase, scenes, startByClick, texts, tick, toPage, waitForScenes,
+  autopilotWins, clickButton, die, loseRun, moveTo, open, openNick, phase, scenes, startByClick, texts, tick, toPage, waitForScenes,
   watchErrors,
 } from './game';
 
@@ -15,28 +15,28 @@ test('from the title to the leaderboard and back, with the mouse only and no req
     if (/^https?:/.test(request.url()) && !request.url().startsWith(baseURL!)) elsewhere.push(request.url());
   });
   await open(page);
-  expect(await texts(page)).toEqual(expect.arrayContaining(['You are the whole team.', 'Play', 'Free Play', 'Leaderboard', 'Settings', 'DEMO']));
+  expect(await texts(page)).toEqual(expect.arrayContaining(['Five\nof Me', 'Play', 'Level 1, First Steps', 'Levels', '0 of 9 won', 'Leaderboard', 'Settings']));
 
   // One click plays.
   await startByClick(page);
   await die(page);
   const loss = await texts(page);
-  expect(loss.join()).toMatch(/Your best round: \d of 3 guards, \d+% captured/);
+  expect(loss.join()).toMatch(/Best round: \d of 3 guards, \d+% captured/);
   expect(loss).toEqual(expect.arrayContaining(['Play again', 'Main menu', 'Beat the champion', 'Continue']));
   await clickButton(page, 'Continue');
   await waitForScenes(page, ['play', 'results']);
   expect(Object.keys(await page.evaluate(() => window.__fiveOfMe!.buttons))).toEqual(expect.arrayContaining(['Play again', 'Main menu']));
+  await openNick(page);
   for (const key of ['F', 'A', 'N']) await clickButton(page, key);
   await clickButton(page, 'Save');
   await waitForScenes(page, ['play', 'board']);
-  expect(await texts(page)).toEqual(expect.arrayContaining(['FAN', '#1', 'Play again', 'Main menu', 'Watch replay', 'Beat the champion']));
+  expect(await texts(page)).toEqual(expect.arrayContaining(['FAN', '1', 'Play again', 'Main menu', 'Watch replay', 'Beat the champion']));
   await clickButton(page, 'Watch replay');
   await waitForScenes(page, ['play', 'replay']);
   await clickButton(page, 'Main menu');
   await waitForScenes(page, ['play', 'menu']);
   // The best run of the day is behind the menu now, and no longer a demo.
-  await expect.poll(async () => (await texts(page)).join()).toContain('Best today: FAN');
-  expect(await texts(page)).not.toContain('DEMO');
+  await expect.poll(async () => (await texts(page)).join()).toMatch(/Best today on this level,FAN, lost, \d of 3 guards, \d+% captured/);
   await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
   await clickButton(page, 'Main menu');
@@ -53,11 +53,11 @@ test('a win is played back at normal speed before the results, and a click skips
   await startByClick(page);
   await waitForScenes(page, ['play', 'replay']);
   const start = Date.now();
-  expect(await texts(page)).toEqual(expect.arrayContaining(['YOUR WIN', 'click to skip', ...Array.from({ length: members }, (_, i) => `${i + 1}`)]));
+  expect(await texts(page)).toEqual(expect.arrayContaining(['Your win', 'Click to skip', ...Array.from({ length: members }, (_, i) => `${i + 1}`)]));
   await waitForScenes(page, ['play', 'results']);
   // It has run for more than half a second already, and shows the result for a moment.
   expect(Date.now() - start).toBeGreaterThan((timeTicks / 60) * 1000 - 1500);
-  expect((await texts(page)).join()).toContain(`${members} of me - ${(timeTicks / 60).toFixed(2)} s`);
+  expect(await texts(page)).toEqual(expect.arrayContaining([`${(timeTicks / 60).toFixed(2)} s`, `Won with ${members} of me`]));
   expect(await savedRuns(page)).toBe(0);
 
   await clickButton(page, 'Play again');
@@ -114,7 +114,7 @@ test('the pause button never costs a shot, and Resume goes on from the same tick
   await page.keyboard.press('Escape');
   await expect.poll(() => phase(page)).toBe('playing');
   await loseRun(page);
-  await clickButton(page, 'Skip');
+  await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
   expect(await savedRuns(page)).toBe(1);
   expect(errors).toEqual([]);
@@ -131,7 +131,7 @@ test('every exit of the pause menu drops the run', async ({ page }) => {
   for (const [button, after] of [
     ['Restart run', ['play']], ['Levels', ['play', 'levels']], ['Main menu', ['play', 'menu']],
   ] as const) {
-    if (!(await texts(page)).includes('You are the whole team.')) {
+    if ((await scenes(page))?.at(-1) !== 'menu') {
       await clickButton(page, 'pause');
       await waitForScenes(page, ['play', 'pause']);
       await clickButton(page, 'Main menu');
@@ -194,7 +194,7 @@ test('the champion is shown from the leaderboard and after a loss, and does not 
   await waitForScenes(page, ['play', 'board']);
   await clickButton(page, 'Beat the champion');
   await waitForScenes(page, ['play']);
-  await expect.poll(line).toMatch(/^To beat: \d of me - \d+\.\d\d s, /);
+  await expect.poll(line).toMatch(/^To beat: \d of me, \d+\.\d\d s, /);
   await die(page);
   await clickButton(page, 'Beat the champion');
   await waitForScenes(page, ['play']);

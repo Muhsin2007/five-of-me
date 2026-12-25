@@ -210,8 +210,8 @@ describe('boardRows', () => {
 });
 
 it.each([
-  [win(3, 505), '3 of me - 8.42 s'], [win(1, 720), '1 of me - 12.00 s'],
-  [loss(2, 149), 'Lost - 2/5 guards, 99% captured'], [loss(0, 0), 'Lost - 0/5 guards, 0% captured'],
+  [win(3, 505), '3 of me, 8.42 s'], [win(1, 720), '1 of me, 12.00 s'],
+  [loss(2, 149), 'Lost, 2 of 5 guards, 99% captured'], [loss(0, 0), 'Lost, 0 of 5 guards, 0% captured'],
 ])('describes a result in words: %#', (run, text) => {
   expect(describeResult(run, 5)).toBe(text);
 });

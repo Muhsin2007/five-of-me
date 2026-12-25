@@ -71,7 +71,7 @@ test('staff can export, delete one run, clear the day and choose what visitors f
   await clickButton(page, 'Crossfire');
   await expect.poll(() => texts(page)).toContain('No runs of players on this level');
   await clickButton(page, 'default level');
-  await expect.poll(() => texts(page)).toContain('Free Play opens with Crossfire');
+  await expect.poll(() => texts(page)).toContain('Levels opens with Crossfire');
   expect(await texts(page)).toContain('Booth mode: off');
   await clickButton(page, 'booth mode');
   await expect.poll(() => texts(page)).toEqual(expect.arrayContaining(['Booth mode: on', 'Every new visitor starts at level 1']));
@@ -79,8 +79,8 @@ test('staff can export, delete one run, clear the day and choose what visitors f
   // All of it is still true after a reload.
   await page.reload();
   await skipIntro(page);
-  expect(await texts(page)).toContain('Level 1: First Steps');
-  await clickButton(page, 'Free Play');
+  expect(await texts(page)).toContain('Level 1, First Steps');
+  await clickButton(page, 'Levels');
   await waitForScenes(page, ['play', 'levels']);
   expect(await levelId(page)).toBe('crossfire');
   await clickButton(page, 'Main menu');

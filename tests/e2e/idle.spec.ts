@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  autopilotWins, clickButton, die, levelId, loseRun, moveTo, open, phase, pickLevel, scenes, skipIntro, startByClick, stayAwake,
+  autopilotWins, clickButton, die, levelId, loseRun, moveTo, open, openNick, phase, pickLevel, scenes, skipIntro, startByClick, stayAwake,
   texts, tick, waitForScenes, walkAway, watchErrors, winLevel,
 } from './game';
 
@@ -46,7 +46,7 @@ async function expectReset(page: Page, limitMs: number): Promise<void> {
 test('the leaderboard, the levels and the settings return to the main menu, with the level of the Challenge', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  for (const [button, scene] of [['Leaderboard', 'board'], ['Settings', 'settings'], ['Free Play', 'levels']] as const) {
+  for (const [button, scene] of [['Leaderboard', 'board'], ['Settings', 'settings'], ['Levels', 'levels']] as const) {
     await clickButton(page, button);
     await waitForScenes(page, ['play', scene]);
     if (scene === 'levels') {
@@ -124,21 +124,49 @@ test('any movement of the mouse takes the warning away', async ({ page }) => {
   await waitForScenes(page, ['play', 'menu']);
 });
 
-test('a level picked by the last visitor does not stay in Free Play', async ({ page }) => {
+test('a level picked by the last visitor does not stay chosen in the list of levels', async ({ page }) => {
   await open(page);
   await pickLevel(page, 'crossfire');
   await clickButton(page, 'Main menu');
   await waitForScenes(page, ['play', 'menu']);
-  expect(await texts(page)).toContain('Level 1: First Steps');
-  // The menu has nowhere to return to, but it still forgets the visitor.
+  expect(await texts(page)).toContain('Level 1, First Steps');
+  // The menu has nowhere to return to and shows a run instead, but it still forgets the visitor.
   await walkAway(page);
   await page.waitForTimeout(62_000);
   expect(await page.evaluate(() => window.__fiveOfMe!.countdown)).toBeNull();
-  expect(await scenes(page)).toEqual(['play', 'menu']);
+  expect(await scenes(page)).toEqual(['play', 'attract']);
   await stayAwake(page);
-  await clickButton(page, 'Free Play');
+  await moveTo(page, 500, 500);
+  await waitForScenes(page, ['play', 'menu']);
+  await clickButton(page, 'Levels');
   await waitForScenes(page, ['play', 'levels']);
   expect(await levelId(page)).toBe('first-steps');
+});
+
+test('a menu that nobody touches shows the best run after 15 s, and any input returns to it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  for (const input of ['move', 'click', 'key'] as const) {
+    await walkAway(page);
+    const ms = await page.evaluate(async () => {
+      const game = window.__fiveOfMe!;
+      while (!game.scenes.includes('attract')) await new Promise(requestAnimationFrame);
+      return performance.now() - (window as unknown as { leftAt: number }).leftAt;
+    });
+    expect(ms).toBeGreaterThan(15_000 - 100);
+    expect(ms).toBeLessThan(18_000);
+    await waitForScenes(page, ['play', 'attract']);
+    expect(await texts(page)).toContain('Click to play');
+    if (input === 'key') await page.keyboard.press('a');
+    else await moveTo(page, input === 'move' ? 500 : 700, 400);
+    if (input === 'click') await page.mouse.click(700, 400);
+    await waitForScenes(page, ['play', 'menu']);
+    // The input that wakes the menu presses nothing in it.
+    await page.waitForTimeout(300);
+    expect(await scenes(page), input).toEqual(['play', 'menu']);
+  }
+  expect([await tick(page), await phase(page)]).toEqual([0, 'idle']);
+  expect(errors).toEqual([]);
 });
 
 for (const booth of [false, true]) {
@@ -149,20 +177,27 @@ for (const booth of [false, true]) {
     await page.reload();
     await skipIntro(page);
     await winLevel(page);
+    await openNick(page);
+    await page.keyboard.type('VISITOR');
+    await page.keyboard.press('Enter');
+    await waitForScenes(page, ['play', 'board']);
     await clickButton(page, 'Main menu');
     await waitForScenes(page, ['play', 'menu']);
     // Still the same visitor.
-    expect(await texts(page)).toContain('Level 2: Three Lanes');
+    expect(await texts(page)).toContain('Level 2, Three Lanes');
     // Once from another screen, and once from the menu itself.
     if (!booth) {
       await clickButton(page, 'Leaderboard');
       await waitForScenes(page, ['play', 'board']);
     }
     await walkAway(page);
+    // The leaderboard names its level as well, so the return has to be over before the menu is read.
+    if (!booth) await expect.poll(() => scenes(page), { timeout: 30_000 }).toEqual(['play', 'menu']);
     await expect.poll(async () => (await texts(page)).find((text) => text.startsWith('Level ')), { timeout: 80_000 })
-      .toBe(booth ? 'Level 1: First Steps' : 'Level 2: Three Lanes');
+      .toBe(booth ? 'Level 1, First Steps' : 'Level 2, Three Lanes');
     expect(await scenes(page)).toEqual(['play', 'menu']);
     expect(await page.evaluate(() => window.__fiveOfMe!.progress.won)).toBe(booth ? 0 : 1);
+    expect(await page.evaluate(() => localStorage.getItem('five-of-me.nick'))).toBe(booth ? null : 'VISITOR');
     // The leaderboard is never touched by this.
     expect(await page.evaluate(() => window.__fiveOfMe!.board.played.length)).toBe(1);
     expect(errors).toEqual([]);

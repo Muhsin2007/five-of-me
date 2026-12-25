@@ -44,7 +44,7 @@ test('a run played with changed values is never saved, even after a reset', asyn
   await clickButton(page, 'Play again');
   await waitForScenes(page, ['play']);
   await loseRun(page);
-  await clickButton(page, 'Skip');
+  await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
   expect(await savedRuns(page)).toBe(1);
   expect(errors).toEqual([]);
@@ -121,11 +121,11 @@ test('changed values stop a replay and saving, with a reason', async ({ page }) 
   await waitForScenes(page, ['play']);
   await loseRun(page);
   await change();
-  await clickButton(page, 'Skip');
+  await clickButton(page, 'Leaderboard');
   await expect.poll(() => texts(page)).toContain('Reset the tuning values first');
   expect(await savedRuns(page)).toBe(0);
   await page.getByText('Reset to defaults').click();
-  await clickButton(page, 'Skip');
+  await clickButton(page, 'Leaderboard');
   await waitForScenes(page, ['play', 'board']);
   expect(await savedRuns(page)).toBe(1);
   expect(errors).toEqual([]);
