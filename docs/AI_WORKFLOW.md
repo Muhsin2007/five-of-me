@@ -30,6 +30,7 @@ An honest record of which tool did what. Tools are logged only when they were re
 | 2026-12-25 | M6: version 2 pictures (one soldier, four shadows, larger figures) | Claude, with Blender | Modelled in Blender with Claude. The files are in `art/v2` | |
 | 2026-12-25 | M6, parts A and B: updates at the first visit, new look of every screen, one menu component, Barlow Condensed, tests | Claude Code (in the Claude desktop app) | Nothing in `src/sim`, the maps or the numbers of `SIM` changed. `SIM.version` is still 3, and all old runs stay valid | The browser tests described the old look in many places. They were updated to the new menus and positions, without checking less |
 | 2026-12-25 | M6, part C: instant restart, stars, near misses, targets, races, titles, level of the day, links for friends, picture of a win, tests | Claude Code (in the Claude desktop app) | Everything reads finished recordings. The rules are pure functions with unit tests. Opened links are treated as hostile and played again before anything is shown | Looking at screenshots found what the tests had missed: members who walk the same way hid each other in the picture, a long nick cut off the result on the screen of a friend, and a fix for that put dots behind every letter of the name screen. All fixed |
+| 2026-12-26 | M7: MIT licence, licences of the packages in the build, workflow for GitHub Pages, test in a folder of a host, README with pictures, architecture, methodology, video script, draft for Devpost, story about Junie | Claude Code (in the Claude desktop app) | The build already used relative addresses and worked in a folder without a change. Nothing in `src` changed | Three browsers at the same time were too much for the laptop, and two time limits were too tight for it on battery, see below |
 
 ## Decisions made during M1
 - After a kill or a lost target, a guard keeps watching that direction for 0.75 s. Without this,
@@ -240,3 +241,22 @@ An honest record of which tool did what. Tools are logged only when they were re
   After that the test passed 10 of 10 times in WebKit and 3 of 3 in each of the others, and all tests of
   the Challenge passed. The full run was not repeated after this change.
 - 50 runs in a row: 66 objects before and 70 after in every browser. Memory in Chromium stayed at 11.5 MB.
+
+## Decisions made during M7
+
+- The workflow for GitHub Pages starts only by hand. A push publishes nothing. It has not run yet, because there is
+  no repository on GitHub.
+- `tests/e2e/pages.spec.ts` serves the production build from `/five-of-me/`. The game asks for nothing outside of
+  that folder and works offline there, in all three browsers.
+- Unit tests: 985 passed.
+- Browser tests in Chromium, Firefox and WebKit, 225 in all. They ran in parts, because the first try with three
+  browsers at once overloaded the laptop, and one test in Chromium could not open the page in 30 s. The full
+  Chromium part was then run alone: 75 passed. Firefox and WebKit: 146 passed, 2 failed, 2 skipped (no Web Audio in
+  the WebKit of Playwright).
+- The failure in Firefox was `write UNKNOWN`, an error between the test program and the browser. The test passed 3 of 3
+  times when repeated.
+- The failure in WebKit came back in 3 of 3 repeats: 50 runs in a row did not end within 5 minutes. The laptop ran on
+  battery, at about 70% of its processor speed, and nothing in `src` had changed since the test had passed in 4.5
+  minutes. One unit test that plays every seeded run needed 6 to 7 s there instead of at most 5 s. Both got more
+  time (8 minutes and 30 s). What they check is the same.
+  With that WebKit passed in 5.2 minutes, with 66 objects before and 70 after.

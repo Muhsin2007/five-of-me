@@ -5,7 +5,8 @@ const RUNS = 50;
 const LEVELS = Object.keys(DANGER);
 
 test(`${RUNS} runs in a row on nine levels leave no errors, no leftovers and no growing memory`, async ({ page, browserName }) => {
-  test.setTimeout(300_000);
+  // About 4.5 minutes in WebKit, and more than 5 when a laptop runs on battery. Speed is not what is tested here.
+  test.setTimeout(480_000);
   const errors = watchErrors(page);
   await open(page);
   // Time runs faster, which only development builds can do. The ticks are the same.

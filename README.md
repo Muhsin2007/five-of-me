@@ -7,6 +7,10 @@ round you are your own team.
 Made for the Cloud9 x JetBrains hackathon, Category 3. It is a fan project: neither company has endorsed it,
 and everything in it, from the rules to the sounds, is original.
 
+![The main menu: one soldier in the light, four shadows behind](docs/pictures/menu.jpg)
+
+<!-- Add the address of the published game and of the video here. -->
+
 ## How to play
 
 - Your member walks to the mouse. Hold the left button to stand still and shoot towards it.
@@ -16,6 +20,11 @@ and everything in it, from the rules to the sounds, is original.
 - Keys are shortcuts only: Esc pauses, R starts the run again, arrows and Enter work in every menu.
 
 Nine levels, four kinds of guards: Sentry, Shield, Sniper and Scout.
+
+| | |
+|---|---|
+| ![Round 5: earlier members fight beside the player against a Shield](docs/pictures/shield-wall.jpg) | ![The last level: two sites are held at the same time](docs/pictures/two-places.jpg) |
+| ![The replay of a win with the routes of all members](docs/pictures/replay.jpg) | ![The result: won with three members, two stars](docs/pictures/results.jpg) |
 
 ## Reasons to play again
 
@@ -60,12 +69,28 @@ and hides the link and the picture for a friend. The leaderboard stays on the co
 - A run is stored as its mouse inputs, never as positions. Copies, replays, races, titles, links and the
   leaderboard all play the inputs again.
 - All numbers are in `src/config.ts`. There is no backend, no account and no analytics.
-- `docs/AI_WORKFLOW.md` tells honestly which AI tool did what.
 
-Built with TypeScript, Phaser and Vite. The typeface is Barlow Condensed (SIL Open Font License, in
-`art/v2/fonts`).
+More about it: [architecture](docs/ARCHITECTURE.md) and [methodology](docs/METHODOLOGY.md).
+
+## Who made what
+
+The project is edited in WebStorm. Junie wrote the tests of the fixed-step clock, the CSV export and the statistics per
+level. Claude Code wrote most of the code and tests, and modelled the artwork with Blender. A person set the rules
+and accepted every milestone. The [log](docs/AI_WORKFLOW.md) tells honestly which tool did what, and
+[this story](docs/AI_SHOWCASE.md) is about the work with Junie.
+
+## Publish it
+
+`npm run build` makes a `dist` folder that works at any address, also in a folder. For GitHub Pages, set
+Settings > Pages > Source to "GitHub Actions" and start the workflow "Publish the game" by hand. It never runs by itself.
 
 ## What's next
 
 - **A weekly modifier.** One changed rule for a week, such as shorter rounds, with a list of its own.
 - **Unlockable looks.** Other armour for the five members, earned with stars and titles, never bought.
+
+## Licence
+
+[MIT](LICENSE), for the code, the artwork and the sounds. The typeface Barlow Condensed has the SIL Open Font License
+(`art/v2/fonts/OFL.txt`). The game contains Phaser (MIT), idb (ISC) and Workbox (MIT). Their licences are in
+`licences.txt` of every build.

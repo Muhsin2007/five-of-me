@@ -83,10 +83,11 @@ describe('digests and hashing', () => {
     expect(new Set(hashes).size).toBe(3);
   });
 
+  // It plays every seeded run. A laptop on battery needs more than the usual 5 s for that.
   it('gives every seeded run its own digest', () => {
     const digests = digestRuns([...MAPS, ALL_KINDS]);
     expect(new Set(digests.map((d) => d.rolling)).size).toBe(digests.length);
-  });
+  }, 30_000);
 
   const edits: Record<string, (s: SimState) => void> = {
     tick: (s) => { s.tick += 1; },
