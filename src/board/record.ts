@@ -1,4 +1,5 @@
 import { SIM, isTuned } from '../config';
+import { isDay } from '../goals/day';
 import { getMap } from '../maps';
 import { decodeRound, encodeRound } from '../replay/encoding';
 import { resimulate } from '../replay/resimulate';
@@ -27,7 +28,7 @@ export function resultOf(run: RunState): Result {
 /** Builds the record of a finished run. It still has to pass verifyRun. */
 export function recordRun(
   run: RunState,
-  about: { nick?: string; createdAt: number; source: Run['source']; id?: string },
+  about: { nick?: string; createdAt: number; source: Run['source']; id?: string; day?: string | null },
 ): Run {
   if (run.practice) throw new VerificationError('The run was played with changed numbers or a repeated round');
   return {
@@ -38,6 +39,7 @@ export function recordRun(
     simVersion: SIM.version,
     createdAt: about.createdAt,
     source: about.source,
+    ...(about.day ? { day: about.day } : {}),
     rounds: [...run.recordings, run.current].map(encodeRound),
   };
 }
@@ -81,6 +83,7 @@ export function isRun(value: unknown): value is Run {
     && isWhole(run.simVersion, 1, Infinity)
     && isWhole(run.createdAt, 0, Infinity)
     && (run.source === 'player' || run.source === 'demo')
+    && (run.day === undefined || isDay(run.day))
     && Array.isArray(run.rounds)
     && run.rounds.length === run.members
     && run.rounds.every((round) => round instanceof Uint8Array);

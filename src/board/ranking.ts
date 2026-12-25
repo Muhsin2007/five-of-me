@@ -22,12 +22,28 @@ export function playedOn(runs: readonly Run[], day: number): Run[] {
   return runs.filter((run) => run.source === 'player' && isSameLocalDay(run.createdAt, day));
 }
 
-/** "#7 of 43": the place of a run among the others. The run itself may be among them or not. */
-export function placeAmong(run: Run, others: readonly Run[]): { place: number; of: number } {
-  const rivals = others.filter((other) => other.source === 'player' && other.id !== run.id);
+/** The runs of a level of the day: only those that were started as that. */
+export function playedAsDaily(runs: readonly Run[], day: string): Run[] {
+  return runs.filter((run) => run.day === day);
+}
+
+/** The runs that a run is compared with after it: of the same day, or of the same level of the day. */
+export function rivalsOf(run: Run, runs: readonly Run[]): Run[] {
+  return run.day ? playedAsDaily(runs, run.day) : playedOn(runs, run.createdAt);
+}
+
+/** The other players' runs above and below a run, best first. The run itself may be among them or not. */
+export function neighbours(run: Run, others: readonly Run[]): { above: Run[]; below: Run[] } {
+  const rivals = others.filter((other) => other.source === 'player' && other.id !== run.id).sort(compareRuns);
   // A run that is equal in every way was there first.
-  const above = rivals.filter((other) => compareRuns(other, run) <= 0).length;
-  return { place: above + 1, of: rivals.length + 1 };
+  const above = rivals.filter((other) => compareRuns(other, run) <= 0);
+  return { above, below: rivals.slice(above.length) };
+}
+
+/** "#7 of 43": the place of a run among the others. */
+export function placeAmong(run: Run, others: readonly Run[]): { place: number; of: number } {
+  const { above, below } = neighbours(run, others);
+  return { place: above.length + 1, of: above.length + below.length + 1 };
 }
 
 /**

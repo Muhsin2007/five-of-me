@@ -17,6 +17,8 @@ export interface Run {
   /** Epoch ms, for display, the "today" filter and the last tie-break. */
   createdAt: number;
   source: 'player' | 'demo';
+  /** The date of the level of the day, "2026-12-25", if the run was started as that. */
+  day?: string | undefined;
   /** Encoded inputs per round, see src/replay/encoding.ts. */
   rounds: Uint8Array[];
 }

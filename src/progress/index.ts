@@ -1,7 +1,8 @@
-import type { Result } from '../board/types';
+import type { Run } from '../board/types';
+import type { TitleId } from '../goals/titles';
 import type { GuardKind } from '../maps/types';
 import {
-  NO_PROGRESS, loadProgress, saveProgress, withMet, withResult, withWin, type Progress, type ProgressStorage,
+  NO_PROGRESS, loadProgress, saveProgress, withMet, withResult, withTitles, withWin, type Progress, type ProgressStorage,
 } from './progress';
 
 /** The progress of whoever plays on this device. Every change is kept at once. */
@@ -13,9 +14,10 @@ class DeviceProgress {
   }
 
   /** `challenge`: a win opens the next level. */
-  finished(mapId: string, result: Result, challenge: boolean): void {
-    const progress = withResult(this.current, mapId, result);
-    this.change(challenge && result.won ? withWin(progress, mapId) : progress);
+  finished(run: Run, titles: readonly TitleId[], challenge: boolean): void {
+    const { mapId, id } = run;
+    const progress = withTitles(withResult(this.current, mapId, run, id), mapId, titles);
+    this.change(challenge && run.won ? withWin(progress, mapId) : progress);
   }
 
   introduced(kind: GuardKind): void {

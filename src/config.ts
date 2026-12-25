@@ -81,6 +81,28 @@ export const IDLE = {
   staffMs: 60_000,
 } as const;
 
+/** What a win is worth, and what is said after a run. None of it can change a run. */
+export const GOALS = {
+  /** A win has one star. With at most this many members it has two, or three. */
+  twoStarMembers: 3,
+  threeStarMembers: 2,
+  /** "1 guard left" is only said when no more than this many were left. */
+  closeGuards: 1,
+  /** A nick inside a sentence is cut after this many characters. */
+  nickChars: 14,
+} as const;
+
+/** The link and the picture for a friend. */
+export const SHARE = {
+  /** A longer link is not offered: some messengers cut it. */
+  linkChars: 4000,
+  /** A longer one is not even read. */
+  readChars: 8000,
+  /** What a link may hold once it is unpacked. Five rounds of hand play need about a tenth of it. */
+  unpackedBytes: 32_768,
+  picture: { width: 1200, height: 630 },
+} as const;
+
 const SHIPPED = [SIM, FLOW].flatMap((group) => Object.entries(group).map(([key, value]) => ({ group, key, value })));
 
 /** True while a number differs from the shipped one. Only the tuning panel of development builds does that. */

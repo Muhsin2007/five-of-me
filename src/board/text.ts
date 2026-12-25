@@ -17,9 +17,9 @@ export function describeRound({ kills, captureTicks }: Pick<Result, 'kills' | 'c
   return `${kills} of ${guards} guards, ${Math.floor((100 * captureTicks) / SIM.captureTicks)}% captured`;
 }
 
-/** "7th of 43 today". */
-export function describePlace({ place, of }: { readonly place: number; readonly of: number }): string {
-  return `${ordinal(place)} of ${of} today`;
+/** "7th of 43 today". The level of the day has a list of its own. */
+export function describePlace({ place, of }: { readonly place: number; readonly of: number }, daily = false): string {
+  return `${ordinal(place)} of ${of} ${daily ? "on today's level" : 'today'}`;
 }
 
 export function ordinal(n: number): string {

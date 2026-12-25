@@ -4,6 +4,7 @@ import type { Result } from '../board/types';
 import type { GuardKind, MapData } from '../maps/types';
 import { MAPS } from '../maps';
 import { KINDS, kindOf } from '../sim/kinds';
+import { TITLES, titlesFor, type TitleId } from '../goals/titles';
 
 /** How far this device has got in the Challenge, and what it has seen. Leaderboards are kept elsewhere. */
 export interface Progress {
@@ -13,6 +14,10 @@ export interface Progress {
   readonly met: readonly GuardKind[];
   /** The best result on each level, by the id of its map. */
   readonly best: Readonly<Record<string, Result>>;
+  /** The id of the run behind the best result, if it is a win. The run may be gone: see ownBest. */
+  readonly own: Readonly<Record<string, string>>;
+  /** The titles earned on each level. */
+  readonly titles: Readonly<Record<string, readonly TitleId[]>>;
 }
 
 /** The part of localStorage that is needed. */
@@ -22,7 +27,7 @@ export interface ProgressStorage {
 }
 
 export const PROGRESS_KEY = 'five-of-me.progress';
-export const NO_PROGRESS: Progress = { won: 0, met: [], best: {} };
+export const NO_PROGRESS: Progress = { won: 0, met: [], best: {}, own: {}, titles: {} };
 
 /** The level that Play starts: the first one that is not won, or the last one of all. */
 export function currentLevel({ won }: Progress): MapData {
@@ -51,12 +56,22 @@ export function withWin(progress: Progress, mapId: string): Progress {
   return { ...progress, won: Math.max(progress.won, indexOf(mapId) + 1) };
 }
 
-/** Keeps the result if it is the best one on its level. */
-export function withResult(progress: Progress, mapId: string, result: Result): Progress {
+/** Keeps the result if it is the best one on its level. `id` belongs to the run, so that it can be raced later. */
+export function withResult(progress: Progress, mapId: string, result: Result, id?: string): Progress {
   const old = progress.best[mapId];
   if (old && compareRuns({ ...old, createdAt: 0 }, { ...result, createdAt: 0 }) <= 0) return progress;
   const { won, members, timeTicks, kills, captureTicks } = result;
-  return { ...progress, best: { ...progress.best, [mapId]: { won, members, timeTicks, kills, captureTicks } } };
+  const own = Object.fromEntries(Object.entries(progress.own).filter(([other]) => other !== mapId));
+  if (won && id !== undefined) own[mapId] = id;
+  return { ...progress, own, best: { ...progress.best, [mapId]: { won, members, timeTicks, kills, captureTicks } } };
+}
+
+/** Adds titles that were not earned on this level before. */
+export function withTitles(progress: Progress, mapId: string, earned: readonly TitleId[]): Progress {
+  const old = progress.titles[mapId] ?? [];
+  if (earned.every((id) => old.includes(id))) return progress;
+  const all = TITLES.map(({ id }) => id).filter((id) => old.includes(id) || earned.includes(id));
+  return { ...progress, titles: { ...progress.titles, [mapId]: all } };
 }
 
 export function withMet(progress: Progress, kind: GuardKind): Progress {
@@ -71,12 +86,15 @@ export function toIntroduce({ met }: Progress, map: MapData): GuardKind | null {
 /** Keeps everything that makes sense and replaces the rest. */
 export function repairProgress(value: unknown): Progress {
   if (!isRecord(value)) return NO_PROGRESS;
-  const { won, met, best, version } = value;
+  const { won, met, best, own, titles, version } = value;
+  const current = version === SIM.version;
   return {
     won: isCount(won, Infinity) ? Math.min(won, MAPS.length) : 0,
     met: Array.isArray(met) ? KINDS.filter((kind) => met.includes(kind)) : [],
     // Results of other rules cannot be compared with new ones, just as on the leaderboards.
-    best: version === SIM.version && isRecord(best) ? repairBest(best) : {},
+    best: current && isRecord(best) ? repairBest(best) : {},
+    own: current && isRecord(own) ? repairOwn(own) : {},
+    titles: isRecord(titles) ? repairTitles(titles) : {},
   };
 }
 
@@ -118,6 +136,22 @@ function repairBest(best: Record<string, unknown>): Record<string, Result> {
     }
   }
   return repaired;
+}
+
+function repairOwn(own: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(MAPS.flatMap(({ id }) => {
+    const run = own[id];
+    return typeof run === 'string' && run !== '' ? [[id, run]] : [];
+  }));
+}
+
+/** Titles were earned, whatever the rules are now. */
+function repairTitles(titles: Record<string, unknown>): Record<string, TitleId[]> {
+  return Object.fromEntries(MAPS.flatMap((map) => {
+    const earned = titles[map.id];
+    const known = Array.isArray(earned) ? titlesFor(map).map(({ id }) => id).filter((id) => earned.includes(id)) : [];
+    return known.length > 0 ? [[map.id, known]] : [];
+  }));
 }
 
 function isResult(value: unknown, map: MapData): value is Result {

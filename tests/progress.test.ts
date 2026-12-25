@@ -11,7 +11,9 @@ import {
 const IDS = MAPS.map((map) => map.id);
 const WIN: Result = { won: true, members: 3, timeTicks: 500, kills: 2, captureTicks: 150 };
 const LOSS: Result = { won: false, members: 5, timeTicks: 720, kills: 1, captureTicks: 40 };
-const SOME: Progress = { won: 4, met: ['shield'], best: { 'first-steps': WIN, crossfire: LOSS } };
+const SOME: Progress = {
+  won: 4, met: ['shield'], best: { 'first-steps': WIN, crossfire: LOSS }, own: { 'first-steps': 'run-1' }, titles: { 'first-steps': ['lone-wolf'] },
+};
 
 /** A storage in memory, optionally with something in it. */
 function memory(stored?: string): ProgressStorage {
@@ -73,7 +75,7 @@ describe('the best result', () => {
 
   it('keeps nothing of a run but its result, and opens no level', () => {
     const run = { ...WIN, nick: 'FAN', rounds: [new Uint8Array(9)] };
-    expect(withResult(NO_PROGRESS, 'timing', run)).toEqual({ won: 0, met: [], best: { timing: WIN } });
+    expect(withResult(NO_PROGRESS, 'timing', run)).toEqual({ ...NO_PROGRESS, best: { timing: WIN } });
   });
 });
 
@@ -146,7 +148,18 @@ describe('repairing', () => {
   });
 
   it('forgets results of other rules, but not the levels won', () => {
-    expect(repairProgress(stored({ version: SIM.version - 1 }))).toEqual({ ...SOME, best: {} });
+    expect(repairProgress(stored({ version: SIM.version - 1 }))).toEqual({ ...SOME, best: {}, own: {} });
+  });
+
+  it('keeps only titles that the level offers, and ids that are texts', () => {
+    const titles = { alarm: ['ghost', 'pacifist', 'king', 3], castle: ['ghost'], timing: 'ghost', 'long-shot': [] };
+    expect(repairProgress(stored({ titles })).titles).toEqual({ alarm: ['ghost'] });
+    expect(repairProgress(stored({ own: { timing: 4, alarm: '', castle: 'x', crossfire: 'run-9' } })).own).toEqual({ crossfire: 'run-9' });
+  });
+
+  it('reads progress from before races and titles', () => {
+    const { own: _own, titles: _titles, ...old } = stored() as Progress;
+    expect(repairProgress(old)).toEqual({ ...SOME, own: {}, titles: {} });
   });
 });
 
