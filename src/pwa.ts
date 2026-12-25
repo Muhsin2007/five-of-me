@@ -18,8 +18,11 @@ export function checkForUpdates(): void {
     // applyWaitingUpdate reloads the page.
     onNeedReload: () => {},
     onRegisteredSW: (_url, registration) => {
+      if (!registration) return;
       // Without a network the check fails, and the next one tries again.
-      if (registration) setInterval(() => registration.update().catch(() => {}), CHECK_MS);
+      const check = (): void => void registration.update().catch(() => {});
+      check();
+      setInterval(check, CHECK_MS);
     },
     onRegisterError: (error) => console.warn('The game cannot be kept for offline use.', error),
   });
