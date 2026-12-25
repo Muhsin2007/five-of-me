@@ -3,7 +3,10 @@ import { audio, hearTick } from '../audio';
 import type { Board } from '../board/Board';
 import { winsToBeat } from '../board/ranking';
 import { describeResult } from '../board/text';
+import type { Run } from '../board/types';
 import { FLOW, HUD, isTuned } from '../config';
+import { capitalised } from '../goals/names';
+import { isBehind, ownBest, type Race } from '../goals/race';
 import { getMap } from '../maps';
 import type { MapData } from '../maps/types';
 import { progress } from '../progress';
@@ -17,7 +20,7 @@ import { createWorld, type Aim, type World } from '../render/World';
 import { Ghost } from '../replay/Ghost';
 import { isLiveAlive, liveIndex, type RunState } from '../sim/run';
 import type { Input } from '../sim/types';
-import { FinishedRun } from './FinishedRun';
+import { FinishedRun, type Occasion } from './FinishedRun';
 import type { MeetData } from './MeetScene';
 import { afterRun, type Mode } from './navigation';
 import { PointerInput } from './PointerInput';
@@ -35,11 +38,19 @@ const MOVED_DISTANCE = 30;
 export class PlayScene extends Phaser.Scene {
   readonly flow: RunFlow;
   mode: Mode = 'challenge';
+  /** The date, while the level of the day is played. */
+  day: string | null = null;
+  /** The run of the friend whose link was accepted. */
+  friend: Run | null = null;
   /** Plays instead of the mouse, for browser tests. Production builds do not contain the call. */
   autopilot: ((run: RunState) => Input | null) | null = null;
 
   private poses: Poses;
   private ghostPoses: Poses | null = null;
+  /** How the HUD calls the owner of the ghost. */
+  private rival = '';
+  /** The HUD says that the ghost is ahead. */
+  private behind = false;
   private hasMoved = false;
   private hasShot = false;
   /** Timestamp of the last frame, or null if the next frame must not count. */
@@ -113,20 +124,26 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Makes a level the one that Play starts, and drops the run. */
-  select(mapId: string, mode = this.mode): void {
+  select(mapId: string, mode = this.mode, { day = null, friend = null }: Occasion = {}): void {
     this.abandon();
     this.mode = mode;
+    this.day = day;
+    this.friend = friend;
     if (mode === 'free') this.freeLevel = mapId;
     this.flow.abandon(getMap(mapId));
   }
 
   /**
    * Starts the selected level, after introducing an enemy that is new there.
-   * `champion` shows the best win on the level as outlines.
+   * `race` shows the win of somebody as outlines.
    */
-  startRun(champion = false): void {
+  startRun(race: Race = 'nobody'): void {
     const { map } = this.run;
-    const go = (): void => this.begin(map, champion ? this.findChampion(map.id) : null);
+    const go = (): void => {
+      const ghost = this.findGhost(race, map.id);
+      this.rival = race === 'own' ? 'your best' : ghost?.record.nick ?? '';
+      this.begin(map, ghost);
+    };
     const kind = toIntroduce(progress.current, map);
     if (!kind) return go();
     this.abandon();
@@ -134,7 +151,7 @@ export class PlayScene extends Phaser.Scene {
     this.scene.launch('meet', { kind, map, go } satisfies MeetData);
   }
 
-  /** The same map and the same champion again. */
+  /** The same map and the same ghost again. */
   restartRun(): void {
     this.begin(this.run.map, this.flow.ghost);
   }
@@ -178,6 +195,7 @@ export class PlayScene extends Phaser.Scene {
       this.world = createWorld(this, map);
       this.drawn = map;
     }
+    this.behind = false;
     this.hasMoved = false;
     this.hasShot = false;
     this.scene.setVisible(true);
@@ -186,11 +204,11 @@ export class PlayScene extends Phaser.Scene {
     audio.silenceGame();
     this.flow.start(map, ghost);
     // The nick comes last: if the line is too long, that is what gets cut.
-    this.hud.showChampion(ghost && `To beat: ${describeResult(ghost.record, map.guards.length)}, ${ghost.record.nick}`);
+    this.hud.showChampion(ghost && `To beat: ${describeResult(ghost.record, map.guards.length)}, ${this.rival}`);
   }
 
-  private findChampion(mapId: string): Ghost | null {
-    for (const run of winsToBeat(this.board.runs(mapId))) {
+  private findGhost(race: Race, mapId: string): Ghost | null {
+    for (const run of this.runsToRace(race, mapId)) {
       try {
         return new Ghost(run);
       } catch (error) {
@@ -198,6 +216,17 @@ export class PlayScene extends Phaser.Scene {
       }
     }
     return null;
+  }
+
+  /** The first one that can be played is the ghost. */
+  private runsToRace(race: Race, mapId: string): Run[] {
+    const runs = this.board.runs(mapId);
+    switch (race) {
+      case 'nobody': return [];
+      case 'own': return [ownBest(progress.current, mapId, runs)].filter((run) => run !== undefined);
+      case 'champion': return winsToBeat(runs);
+      case 'friend': return this.friend ? [this.friend] : [];
+    }
   }
 
   private prepareRound(): void {
@@ -228,13 +257,30 @@ export class PlayScene extends Phaser.Scene {
     }
     const player = sim.members[live]!;
     if (Math.hypot(player.x - map.spawn.x, player.y - map.spawn.y) > MOVED_DISTANCE) this.hasMoved = true;
+    this.watchRace();
+  }
+
+  /** Says that the ghost is ahead as soon as nothing can change it any more. */
+  private watchRace(): void {
+    const { ghost, run } = this.flow;
+    if (!ghost || this.behind) return;
+    const { tick, capture } = run.sim;
+    if (!isBehind({ round: run.round, tick, capture }, ghost.record)) return;
+    this.behind = true;
+    this.hud.showChampion(`${capitalised(this.rival)} is ahead, ${describeResult(ghost.record, run.map.guards.length)}`);
   }
 
   private finish(): void {
     this.input.setDefaultCursor('default');
     audio.setMusic(0);
-    const finished = new FinishedRun(this.run, this.board);
-    if (finished.record && !isTuned()) progress.finished(finished.mapId, finished.record, this.mode === 'challenge');
+    const { day, friend } = this;
+    const finished = new FinishedRun(this.run, this.board, Date.now(), { day, friend });
+    const { record, titles } = finished;
+    if (record && !isTuned()) {
+      const had = progress.current.titles[record.mapId] ?? [];
+      finished.newTitle = titles.find((id) => !had.includes(id)) ?? null;
+      progress.finished(record, titles, this.mode === 'challenge');
+    }
     const { key, data } = afterRun(finished);
     this.scene.launch(key, data);
   }

@@ -67,8 +67,8 @@ test('a win of a level from the list counts as a best result, but opens nothing'
   expect(await texts(page)).toContain('1 of 9 won');
   await clickButton(page, 'Levels');
   await waitForScenes(page, ['play', 'levels']);
-  // The only card with a result.
-  expect((await texts(page)).filter((text) => /^\d of me, \d+\.\d\d s$/.test(text))).toHaveLength(1);
+  // The only card with a result. The level is still the chosen one, so its details show the result too.
+  expect((await texts(page)).filter((text) => /^\d of me, \d+\.\d\d s$/.test(text))).toHaveLength(2);
 });
 
 test('a new enemy is introduced once, for at most 2.5 s, and any click skips it', async ({ page }) => {

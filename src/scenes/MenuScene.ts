@@ -3,6 +3,7 @@ import { audio } from '../audio';
 import type { Board } from '../board/Board';
 import { compareRuns, playedOn } from '../board/ranking';
 import { describeResult } from '../board/text';
+import { dayOf, levelOfDay } from '../goals/day';
 import { MAPS, levelTitle } from '../maps';
 import { progress } from '../progress';
 import { countWon, currentLevel } from '../progress/progress';
@@ -12,7 +13,7 @@ import { fitText } from '../render/fit';
 import { TEXT } from '../render/palette';
 import { line } from '../render/screen';
 import { drawTitle, drawTitlePicture } from '../render/TitleArt';
-import { open, openLevels, playScene, startRun, type BoardData, type SettingsData } from './navigation';
+import { open, openLevels, playScene, startDaily, startRun, type BoardData, type SettingsData } from './navigation';
 
 /** Holding the bottom left corner this long opens the admin screen. */
 const HOLD_MS = 3000;
@@ -44,6 +45,7 @@ export class MenuScene extends Phaser.Scene {
     const menu = new Menu(this);
     menu.list(this, [
       { text: 'Play', note: levelTitle(level), onClick: () => startRun(this) },
+      { text: 'Today\'s level', note: levelOfDay(dayOf(Date.now())).name, onClick: () => startDaily(this) },
       { text: 'Levels', note: `${countWon(current)} of ${MAPS.length} won`, onClick: () => openLevels(this) },
       { text: 'Leaderboard', onClick: () => open(this, { key: 'board', data: { mapId: level, ownId: null } satisfies BoardData }) },
       { text: 'Settings', onClick: () => open(this, { key: 'settings', data: { back: 'menu' } satisfies SettingsData }) },

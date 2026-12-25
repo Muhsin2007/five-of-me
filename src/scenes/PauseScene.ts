@@ -3,7 +3,7 @@ import { levelTitle } from '../maps';
 import { Menu } from '../render/Menu';
 import { heading, line, openScreen } from '../render/screen';
 import { ClickLock } from './ClickLock';
-import { leaveTo, open, playScene, type SettingsData } from './navigation';
+import { leaveTo, onRestartKey, open, playScene, type SettingsData } from './navigation';
 
 /** The menu over a paused run. Only Resume and Settings keep the run. */
 export class PauseScene extends Phaser.Scene {
@@ -17,10 +17,12 @@ export class PauseScene extends Phaser.Scene {
     openScreen(this);
     heading(this, 'Paused');
     line(this, 190, levelTitle(play.run.map.id));
+    const restart = (): void => { this.scene.stop(); play.restartRun(); };
+    onRestartKey(this, restart);
     const menu = new Menu(this);
     menu.list(this, [
       { text: 'Resume', onClick: () => play.resumeRun() },
-      { text: 'Restart run', onClick: () => { this.scene.stop(); play.restartRun(); } },
+      { text: 'Restart run', onClick: restart },
       { text: 'Settings', onClick: () => open(this, { key: 'settings', data: { back: 'pause' } satisfies SettingsData }) },
       { text: 'Levels', onClick: () => leaveTo(this, 'levels') },
       { text: 'Main menu', onClick: () => leaveTo(this, 'menu') },

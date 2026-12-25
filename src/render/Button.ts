@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { audio } from '../audio';
 import { label } from './label';
 import { COLOR, DARK, SECONDARY, TEXT } from './palette';
+import type { Stars } from './Stars';
 
 export interface ButtonOptions {
   /** Font size of the text. */
@@ -47,6 +48,7 @@ export class Button {
   private readonly note: Phaser.GameObjects.Text;
   /** More texts of the row, with the colours they have while it is not selected. */
   private readonly cells: { readonly text: Phaser.GameObjects.Text; readonly color: string }[] = [];
+  private stars: Stars | null = null;
   private readonly ready: () => boolean;
   private readonly at: { x: number; y: number };
   private readonly fitted: boolean;
@@ -129,6 +131,13 @@ export class Button {
     return this;
   }
 
+  /** The same with the stars of a level. */
+  attachStars(stars: Stars): this {
+    this.stars = stars;
+    this.paint();
+    return this;
+  }
+
   /** What a click does. Also called for the Enter key. */
   activate(): void {
     if (!this.isUsable || !this.ready()) return;
@@ -185,6 +194,7 @@ export class Button {
     this.text.destroy();
     this.note.destroy();
     for (const { text } of this.cells) text.destroy();
+    this.stars?.destroy();
   }
 
   private place(): void {
@@ -205,6 +215,7 @@ export class Button {
     const plain = this.disabled || this.quiet ? SECONDARY : TEXT;
     this.text.setColor(this.selected ? DARK : plain).setY(this.at.y + push);
     for (const { text, color } of this.cells) text.setColor(this.selected ? DARK : color);
+    this.stars?.setDark(this.selected);
     this.note.setColor(this.selected ? DARK : SECONDARY).setY(this.at.y + this.text.height * 0.1 + push);
   }
 }

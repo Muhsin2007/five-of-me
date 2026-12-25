@@ -11,7 +11,7 @@ import { DARK, DEPTH, SECONDARY, TEXT } from '../render/palette';
 import { Playback } from '../render/Playback';
 import type { RunState } from '../sim/run';
 import { ClickLock } from './ClickLock';
-import { leaveTo, open, startRun, type Destination, type ReplayData } from './navigation';
+import { leaveTo, onRestartKey, open, playAgain, type Destination, type ReplayData } from './navigation';
 
 /** How long the result stays on screen before the next one. */
 const RESULT_MS = 1800;
@@ -52,9 +52,11 @@ export class ReplayScene extends Phaser.Scene {
 
     const y = height - 41;
     const options: ButtonOptions = { ready: this.lock.isOpen, size: 32, height: 56, outlined: true, align: 'right' };
+    const again = (): void => { finished?.save(); playAgain(this, record.mapId); };
+    if (finished) onRestartKey(this, again);
     const menu = new Menu(this);
     menu.add(new Button(this, width - 28, y, 'Main menu', () => { finished?.save(); leaveTo(this, 'menu'); }, options));
-    menu.add(new Button(this, width - 190, y, 'Play again', () => { finished?.save(); startRun(this, record.mapId); }, options));
+    menu.add(new Button(this, width - 190, y, 'Play again', again, options));
 
     try {
       this.playback = new Playback(this, record, { trails: true });

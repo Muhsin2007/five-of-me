@@ -96,7 +96,7 @@ const game = new Phaser.Game({
   render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR', maxTextures: MAX_TEXTURES },
   // Later scenes are drawn on top. Only the first one starts by itself.
   scene: [
-    new LoadingScene(), play, new IntroScene(), new MenuScene(board), new AttractScene(board), new LevelsScene(), new MeetScene(), new LossScene(board), new ResultsScene(board), new NickScene(),
+    new LoadingScene(), play, new IntroScene(), new MenuScene(board), new AttractScene(board), new LevelsScene(board), new MeetScene(), new LossScene(board), new ResultsScene(board), new NickScene(),
     new BoardScene(board), new EndingScene(), replay, new PauseScene(), new SettingsScene(), new AdminScene(board), idle,
   ],
 });

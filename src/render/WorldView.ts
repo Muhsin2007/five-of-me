@@ -202,14 +202,7 @@ export class WorldView implements World {
   private drawOutline(p: Pose): void {
     const g = this.ground;
     const r = SIM.memberRadius + 4;
-    const parts = 6;
-    g.lineStyle(3, COLOR.secondary, 1);
-    for (let i = 0; i < parts; i++) {
-      const from = (i / parts) * Math.PI * 2;
-      g.beginPath();
-      g.arc(p.x, p.y, r, from, from + (0.6 / parts) * Math.PI * 2);
-      g.strokePath();
-    }
+    g.lineStyle(2, COLOR.secondary, 1).strokeCircle(p.x, p.y, r);
     g.lineBetween(p.x, p.y, p.x + p.dirX * r, p.y + p.dirY * r);
   }
 

@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { isTuned } from '../config';
 import type { Run } from '../board/types';
+import { dayOf, levelOfDay } from '../goals/day';
+import type { Race } from '../goals/race';
 import { levelAfter } from '../progress/progress';
 import type { FinishedRun } from './FinishedRun';
 import type { PlayScene } from './PlayScene';
@@ -11,8 +13,11 @@ import type { PlayScene } from './PlayScene';
  * list it in main.ts, and give the menu one more entry (see MenuScene).
  */
 
-/** Challenge: Play goes through the levels in order. Free: started from the level screen. The rules are the same. */
-export type Mode = 'challenge' | 'free';
+/**
+ * Challenge: Play goes through the levels in order. Free: started from the level screen. Daily: the level of
+ * the day. Friend: from the link of a friend. The rules are the same.
+ */
+export type Mode = 'challenge' | 'free' | 'daily' | 'friend';
 
 export interface FinishedData {
   readonly finished: FinishedRun;
@@ -23,7 +28,7 @@ export interface SettingsData {
   readonly back: 'menu' | 'pause';
 }
 
-export type Tab = 'today' | 'all';
+export type Tab = 'daily' | 'today' | 'all';
 
 export interface BoardData {
   readonly mapId: string;
@@ -70,13 +75,32 @@ export function open(from: Phaser.Scene, { key, data }: Destination): void {
 }
 
 /** Closes the open screen and starts a run on the selected level, or on another one. */
-export function startRun(from: Phaser.Scene, mapId?: string): void {
-  begin(from, mapId, false);
+export function startRun(from: Phaser.Scene, mapId?: string, race: Race = 'nobody'): void {
+  const play = playScene(from);
+  from.scene.stop();
+  // Another level than the selected one can only come from the leaderboard, where nothing is locked.
+  if (mapId !== undefined && mapId !== play.run.map.id) play.select(mapId, 'free');
+  play.startRun(race);
 }
 
-/** The same with the champion's outlines. */
-export function beatChampion(from: Phaser.Scene, mapId?: string): void {
-  begin(from, mapId, true);
+/** The level of the day. It can be played even while it is locked in the Challenge. */
+export function startDaily(from: Phaser.Scene): void {
+  const day = dayOf(Date.now());
+  playScene(from).select(levelOfDay(day).id, 'daily', { day });
+  startRun(from);
+}
+
+/** Once more, alone. Only a friend who sent a link stays. */
+export function playAgain(from: Phaser.Scene, mapId: string): void {
+  const { friend } = playScene(from);
+  startRun(from, mapId, friend?.mapId === mapId ? 'friend' : 'nobody');
+}
+
+/** R does the same as Play again. */
+export function onRestartKey(scene: Phaser.Scene, restart: () => void): void {
+  scene.input.keyboard?.on('keydown-R', (event: KeyboardEvent) => {
+    if (!event.repeat && !event.ctrlKey && !event.metaKey) restart();
+  });
 }
 
 /** Whether the next level is open and comes next. */
@@ -102,12 +126,4 @@ export function openLevels(from: Phaser.Scene): void {
 export function leaveTo(from: Phaser.Scene, key: 'menu' | 'levels' | 'ending'): void {
   playScene(from).abandon();
   open(from, { key });
-}
-
-function begin(from: Phaser.Scene, mapId: string | undefined, champion: boolean): void {
-  const play = playScene(from);
-  from.scene.stop();
-  // Another level than the selected one can only come from the leaderboard, where nothing is locked.
-  if (mapId !== undefined && mapId !== play.run.map.id) play.select(mapId, 'free');
-  play.startRun(champion);
 }
