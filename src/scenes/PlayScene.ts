@@ -5,7 +5,7 @@ import { winsToBeat } from '../board/ranking';
 import { describeResult } from '../board/text';
 import type { Run } from '../board/types';
 import { FLOW, HUD, isTuned } from '../config';
-import { capitalised } from '../goals/names';
+import { capitalised, friendName, whose } from '../goals/names';
 import { isBehind, ownBest, type Race } from '../goals/race';
 import { getMap } from '../maps';
 import type { MapData } from '../maps/types';
@@ -141,7 +141,7 @@ export class PlayScene extends Phaser.Scene {
     const { map } = this.run;
     const go = (): void => {
       const ghost = this.findGhost(race, map.id);
-      this.rival = race === 'own' ? 'your best' : ghost?.record.nick ?? '';
+      this.rival = !ghost ? '' : race === 'friend' ? friendName(ghost.record.nick) : race === 'own' ? 'your best' : whose(ghost.record);
       this.begin(map, ghost);
     };
     const kind = toIntroduce(progress.current, map);

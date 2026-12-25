@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLOR } from '../render/palette';
 import { drawTitle, drawTitlePicture } from '../render/TitleArt';
+import { hasInvitation } from '../share/invitation';
 
 /** In ms: the wall is dark, the light comes on, the title follows, and the menu takes over. */
 const LIGHT = { at: 350, for: 150 } as const;
@@ -24,7 +25,7 @@ export class IntroScene extends Phaser.Scene {
     this.add.rectangle(width / 2, height / 2, width, height, COLOR.background);
     this.picture = drawTitlePicture(this).setAlpha(0);
     this.title = drawTitle(this).setVisible(false);
-    const skip = (): void => { this.scene.start('menu'); };
+    const skip = (): void => this.leave();
     this.input.on('pointerdown', skip);
     this.input.on('pointerdownoutside', skip);
     this.input.keyboard?.on('keydown', skip);
@@ -36,6 +37,11 @@ export class IntroScene extends Phaser.Scene {
     const ms = time - this.start;
     this.picture.setAlpha(Phaser.Math.Clamp((ms - LIGHT.at) / LIGHT.for, 0, 1));
     this.title.setVisible(ms >= TITLE_AT);
-    if (ms >= END) this.scene.start('menu');
+    if (ms >= END) this.leave();
+  }
+
+  /** Whoever comes with the link of a friend sees the challenge first. */
+  private leave(): void {
+    this.scene.start(hasInvitation() ? 'invite' : 'menu');
   }
 }

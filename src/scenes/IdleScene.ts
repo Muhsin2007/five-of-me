@@ -111,6 +111,10 @@ export class IdleScene extends Phaser.Scene {
       case 'admin': return IDLE.staffMs;
       // Watching needs no input. It ends by itself, unless the recording cannot be played.
       case 'replay': return (this.scene.get('replay') as ReplayScene).run ? null : IDLE.screenMs;
+      // Opened by a friend at home, who may need more time than a visitor.
+      case 'invite': return isBoothMode() ? IDLE.screenMs : null;
+      // The player goes to a messenger and comes back. There is no such screen at a booth.
+      case 'share': return IDLE.staffMs;
       default: return IDLE.screenMs;
     }
   }

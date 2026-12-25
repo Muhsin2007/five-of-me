@@ -9,7 +9,7 @@ import { COLOR, LEFT, TEXT } from '../render/palette';
 import { heading, line, openScreen } from '../render/screen';
 import { ClickLock } from './ClickLock';
 import type { FinishedRun } from './FinishedRun';
-import { isLevelWon, open, type FinishedData } from './navigation';
+import { isLevelWon, open, type FinishedData, type NickData } from './navigation';
 import { boardOf } from './ResultsScene';
 
 const KEYS_PER_ROW = 12;
@@ -22,6 +22,7 @@ export class NickScene extends Phaser.Scene {
   /** The nick is the one of last time: the first key replaces it. */
   private offered = false;
   private finished!: FinishedRun;
+  private back: NickData['back'];
   private lock!: ClickLock;
   private field!: Phaser.GameObjects.Text;
   private message!: Phaser.GameObjects.Text;
@@ -32,10 +33,11 @@ export class NickScene extends Phaser.Scene {
     super('nick');
   }
 
-  create({ finished }: FinishedData): void {
+  create({ finished, back }: NickData): void {
     this.nick = loadLastNick();
     this.offered = this.nick !== '';
     this.finished = finished;
+    this.back = back;
     this.lock = new ClickLock(this);
     const ready = this.lock.isOpen;
     openScreen(this);
@@ -48,7 +50,7 @@ export class NickScene extends Phaser.Scene {
     const menu = this.menu = new Menu(this, { enter: false });
     const [save] = menu.list(this, [
       { text: 'Save', onClick: () => this.save() },
-      { text: 'Back', onClick: () => open(this, { key: 'results', data: { finished } satisfies FinishedData }) },
+      { text: 'Back', onClick: () => open(this, { key: back ?? 'results', data: { finished } satisfies FinishedData }) },
     ], { y: 720, ready });
     this.saveButton = save!;
     [...NICK_CHARS].forEach((char, i) => {
@@ -111,6 +113,7 @@ export class NickScene extends Phaser.Scene {
       return;
     }
     saveLastNick(this.nick);
-    open(this, { key: 'board', data: boardOf(saved, isLevelWon(this, this.finished)) });
+    if (this.back) open(this, { key: this.back, data: { finished: this.finished } satisfies FinishedData });
+    else open(this, { key: 'board', data: boardOf(saved, isLevelWon(this, this.finished)) });
   }
 }

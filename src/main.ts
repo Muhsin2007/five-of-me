@@ -8,6 +8,7 @@ import { BoardScene } from './scenes/BoardScene';
 import { EndingScene } from './scenes/EndingScene';
 import { IdleScene } from './scenes/IdleScene';
 import { IntroScene } from './scenes/IntroScene';
+import { InviteScene } from './scenes/InviteScene';
 import { LoadingScene } from './scenes/LoadingScene';
 import { LossScene } from './scenes/LossScene';
 import { LevelsScene } from './scenes/LevelsScene';
@@ -21,6 +22,7 @@ import { ResultsScene } from './scenes/ResultsScene';
 import { NickScene } from './scenes/NickScene';
 import { AttractScene } from './scenes/AttractScene';
 import { SettingsScene } from './scenes/SettingsScene';
+import { ShareScene } from './scenes/ShareScene';
 import type { Phase } from './scenes/RunFlow';
 import { progress } from './progress';
 import type { Progress } from './progress/progress';
@@ -28,6 +30,7 @@ import { loadFonts } from './render/fonts';
 import { MAX_TEXTURES } from './render/warmUp';
 import { COLOR } from './render/palette';
 import { settings } from './settings';
+import { receiveInvitation } from './share/invitation';
 import type { RunState } from './sim/run';
 
 declare global {
@@ -70,6 +73,7 @@ declare global {
 
 // Together with the pictures. The loading screen waits for both.
 void loadFonts();
+receiveInvitation();
 
 const board = new Board();
 const play = new PlayScene(board, loadDefaultMap());
@@ -96,7 +100,7 @@ const game = new Phaser.Game({
   render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR', maxTextures: MAX_TEXTURES },
   // Later scenes are drawn on top. Only the first one starts by itself.
   scene: [
-    new LoadingScene(), play, new IntroScene(), new MenuScene(board), new AttractScene(board), new LevelsScene(board), new MeetScene(), new LossScene(board), new ResultsScene(board), new NickScene(),
+    new LoadingScene(), play, new IntroScene(), new InviteScene(), new MenuScene(board), new AttractScene(board), new LevelsScene(board), new MeetScene(), new LossScene(board), new ResultsScene(board), new ShareScene(), new NickScene(),
     new BoardScene(board), new EndingScene(), replay, new PauseScene(), new SettingsScene(), new AdminScene(board), idle,
   ],
 });

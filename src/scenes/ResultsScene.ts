@@ -3,6 +3,7 @@ import type { Board } from '../board/Board';
 import { placeAmong, rivalsOf } from '../board/ranking';
 import { describePlace, describeRound, seconds } from '../board/text';
 import type { Run } from '../board/types';
+import { isBoothMode } from '../booth/boothMode';
 import { loadLastNick } from '../booth/lastNick';
 import { describeDuel, ownBest } from '../goals/race';
 import { nextStar, starsOf } from '../goals/stars';
@@ -53,7 +54,10 @@ export class ResultsScene extends Phaser.Scene {
       }] : []),
       again,
       ...(own ? [{ text: 'Race my best', onClick: this.leave(() => startRun(this, mapId, 'own')) }] : []),
-      { text: 'Save my name', note: loadLastNick().slice(0, 12), onClick: () => open(this, { key: 'nick', data: { finished } satisfies FinishedData }) },
+      // Visitors do not own the computer of a booth, so there is nothing to copy or to save.
+      ...(record.won && !isBoothMode() ? [{ text: 'Challenge a friend', onClick: () => open(this, { key: 'share', data: { finished } satisfies FinishedData }) }] : []),
+      // It may already have one from the screen for a friend.
+      ...(finished.nick === null ? [{ text: 'Save my name', note: loadLastNick(), onClick: () => open(this, { key: 'nick', data: { finished } satisfies FinishedData }) }] : []),
       { text: 'Leaderboard', onClick: () => this.openBoard() },
       last,
     ] : [

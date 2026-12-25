@@ -23,6 +23,11 @@ export interface FinishedData {
   readonly finished: FinishedRun;
 }
 
+export interface NickData extends FinishedData {
+  /** The screen that comes after the name. After the results it is the leaderboard. */
+  readonly back?: 'share';
+}
+
 export interface SettingsData {
   /** The screen that opened them. */
   readonly back: 'menu' | 'pause';

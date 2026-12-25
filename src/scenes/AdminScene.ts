@@ -14,6 +14,7 @@ import { label } from '../render/label';
 import { Menu } from '../render/Menu';
 import { LEFT, RIGHT, SECONDARY, TEXT } from '../render/palette';
 import { heading, openScreen } from '../render/screen';
+import { saveFile } from '../share/file';
 import { ClickLock } from './ClickLock';
 import { leaveTo, playScene } from './navigation';
 
@@ -158,13 +159,7 @@ export class AdminScene extends Phaser.Scene {
   }
 
   private exportCsv(runs: readonly Run[]): void {
-    const url = URL.createObjectURL(new Blob([runsToCsv(runs)], { type: 'text/csv' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `five-of-me-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    // The browser needs the address a little longer than the click lasts.
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveFile(new Blob([runsToCsv(runs)], { type: 'text/csv' }), `five-of-me-${new Date().toISOString().slice(0, 10)}.csv`);
     this.notice = `Exported: ${runs.length}`;
     this.show();
   }

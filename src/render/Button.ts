@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { audio } from '../audio';
+import { fitText } from './fit';
 import { label } from './label';
 import { COLOR, DARK, SECONDARY, TEXT } from './palette';
 import type { Stars } from './Stars';
@@ -169,6 +170,7 @@ export class Button {
 
   setNote(note: string): this {
     this.note.setText(note);
+    this.fitNote();
     return this;
   }
 
@@ -206,6 +208,12 @@ export class Button {
     const middle = this.box.width / 2 - PAD;
     this.box.setX(this.at.x + middle * (1 - 2 * this.origin));
     this.note.setX(this.box.x + middle);
+    this.fitNote();
+  }
+
+  /** A remark in a row never touches the text. */
+  private fitNote(): void {
+    if (!this.fitted && this.note.text) fitText(this.note, this.box.width - 2 * PAD - this.text.width - PAD);
   }
 
   private paint(): void {
