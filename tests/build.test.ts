@@ -42,3 +42,14 @@ it('of the folder art only the version 2 pictures, the typeface and its licence 
   expect(assets.map(({ fileName }) => fileName)).toContain('fonts/OFL.txt');
   expect(art.reduce((sum, { source }) => sum + source.length, 0)).toBeLessThan(4_000_000);
 });
+
+it('the licences of the game and of every built-in package travel with it', () => {
+  const licences = output.find(({ fileName }) => fileName === 'licences.txt');
+  const text = licences?.type === 'asset' ? String(licences.source) : '';
+  for (const part of ['MIT License', 'phaser/LICENSE.md', 'Richard Davey', 'idb/LICENSE', 'workbox-window/LICENSE', 'Google LLC']) {
+    expect(text).toContain(part);
+  }
+  // A new dependency needs its licence here too.
+  const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> };
+  for (const name of Object.keys(dependencies)) expect(text).toContain(`${name}/LICENSE`);
+});

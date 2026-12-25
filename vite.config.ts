@@ -8,11 +8,16 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 2000 },
   plugins: [
     {
-      // The licence of the typeface has to travel with it.
-      name: 'font-licence',
+      // The licences of everything that is built in have to travel with it.
+      name: 'licences',
       apply: 'build',
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'fonts/OFL.txt', source: readFileSync('art/v2/fonts/OFL.txt') });
+        const packages = ['phaser/LICENSE.md', 'idb/LICENSE', 'workbox-window/LICENSE'];
+        const source = ['LICENSE', ...packages.map((file) => `node_modules/${file}`)]
+          .map((file) => `${file.replace('node_modules/', '')}\n\n${readFileSync(file, 'utf8').trim()}`)
+          .join(`\n\n${'-'.repeat(80)}\n\n`);
+        this.emitFile({ type: 'asset', fileName: 'licences.txt', source: `${source}\n` });
       },
     },
     VitePWA({
