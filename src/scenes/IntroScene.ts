@@ -1,12 +1,16 @@
 import Phaser from 'phaser';
-import { INTRO_MS, TitleArt } from '../render/TitleArt';
+import { COLOR } from '../render/palette';
+import { drawTitle, drawTitlePicture } from '../render/TitleArt';
 
-/** The dark of the title picture, into which the intro fades. */
-const TITLE_SHADE = 0x020617;
+/** In ms: the wall is dark, the light comes on, the title follows, and the menu takes over. */
+const LIGHT = { at: 350, for: 150 } as const;
+const TITLE_AT = 1000;
+const END = 1700;
 
 /** Plays once, when the page has loaded. Any click or key skips it. */
 export class IntroScene extends Phaser.Scene {
-  private art!: TitleArt;
+  private picture!: Phaser.GameObjects.Image;
+  private title!: Phaser.GameObjects.Text;
   /** Time of the first frame. */
   private start: number | null = null;
 
@@ -17,9 +21,9 @@ export class IntroScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.start = null;
-    this.add.rectangle(width / 2, height / 2, width, height, TITLE_SHADE);
-    this.art = new TitleArt(this, 0, true);
-    this.art.draw(0);
+    this.add.rectangle(width / 2, height / 2, width, height, COLOR.background);
+    this.picture = drawTitlePicture(this).setAlpha(0);
+    this.title = drawTitle(this).setVisible(false);
     const skip = (): void => { this.scene.start('menu'); };
     this.input.on('pointerdown', skip);
     this.input.on('pointerdownoutside', skip);
@@ -30,7 +34,8 @@ export class IntroScene extends Phaser.Scene {
     this.start ??= time;
     // Real time, so that a slow computer drops frames and does not make it longer.
     const ms = time - this.start;
-    this.art.draw(Math.min(ms, INTRO_MS));
-    if (ms >= INTRO_MS) this.scene.start('menu');
+    this.picture.setAlpha(Phaser.Math.Clamp((ms - LIGHT.at) / LIGHT.for, 0, 1));
+    this.title.setVisible(ms >= TITLE_AT);
+    if (ms >= END) this.scene.start('menu');
   }
 }

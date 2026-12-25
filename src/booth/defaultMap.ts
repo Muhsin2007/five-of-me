@@ -2,7 +2,7 @@ import { MAPS } from '../maps';
 
 const KEY = 'five-of-me.default-map';
 
-/** The level that Free Play opens with, when the page loads and for every new visitor. */
+/** The level that the level screen opens with, when the page loads and for every new visitor. */
 export function loadDefaultMap(): string {
   let stored: string | null = null;
   try {

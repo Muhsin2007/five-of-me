@@ -8,11 +8,10 @@ import { getMap } from '../maps';
 import type { MapData } from '../maps/types';
 import { progress } from '../progress';
 import { currentLevel, toIntroduce } from '../progress/progress';
-import { Button } from '../render/Button';
+import { Button, PAD } from '../render/Button';
 import { Effects } from '../render/Effects';
 import { Hud } from '../render/Hud';
 import { Poses } from '../render/poses';
-import { COLOR } from '../render/palette';
 import { shake } from '../render/shake';
 import { createWorld, type Aim, type World } from '../render/World';
 import { Ghost } from '../replay/Ghost';
@@ -54,7 +53,7 @@ export class PlayScene extends Phaser.Scene {
   private hud!: Hud;
   private pauseButton!: Button;
 
-  /** `freeLevel` is the level that Free Play opens with. */
+  /** `freeLevel` is the level that the level screen opens with. */
   constructor(private readonly board: Board, public freeLevel: string) {
     super('play');
     this.drawn = currentLevel(progress.current);
@@ -78,8 +77,8 @@ export class PlayScene extends Phaser.Scene {
     this.hud = new Hud(this, width, height);
     this.pointer = new PointerInput(this.input, this.drawn);
     const { x, y, w, h } = HUD.pause;
-    this.pauseButton = new Button(this, x + w / 2, y + h / 2, w, h, '', () => this.pauseRun(), {
-      name: 'pause', icon: 'pause', fill: COLOR.row,
+    this.pauseButton = new Button(this, x + w - PAD, y + h / 2, 'Pause', () => this.pauseRun(), {
+      name: 'pause', size: 32, height: h, align: 'right', outlined: true,
     });
     this.input.keyboard?.on('keydown-R', this.onRestartKey, this);
     this.input.keyboard?.on('keydown-ESC', this.onPauseKey, this);
@@ -257,6 +256,8 @@ export class PlayScene extends Phaser.Scene {
       ghost: ghost && ghostPoses && !isTuned() ? { sim: ghost.run.sim, poses: ghostPoses } : null,
     });
     this.effects.draw(delta, run.sim, poses, alpha);
+    // Nothing of a round may compete with a screen on top of it.
+    this.hud.setVisible(phase === 'playing' || phase === 'resuming');
     this.hud.update(run, phase === 'playing' && !liveAlive);
     this.hud.showPrompt(phase === 'playing' && aim && run.round === 1 ? this.promptText() : null, self);
     this.showOverlay(phase);

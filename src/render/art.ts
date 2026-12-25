@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
-import manifest from '../../art/manifest.json';
+import manifest from '../../art/v2/manifest.json';
 import type { GuardKind } from '../maps/types';
 
-/** Only what is listed here gets into the build: neither the 3D models nor the preview picture. */
-const PICTURES = import.meta.glob<string>(['../../art/*.{png,webp}', '!../../art/preview-gameplay.png'], {
+/** Only what is listed here gets into the build: neither the 3D models nor the mockups. */
+const PICTURES = import.meta.glob<string>('../../art/v2/*.{png,webp}', {
   eager: true, query: '?url', import: 'default',
 });
 
@@ -32,7 +32,7 @@ export const UNIT_SCALE = manifest.members.mapSize[0]! / manifest.members.size[0
 export const FLOOR = { keys: manifest.floor.files.map(keyOf), step: manifest.floor.mapSize[0]! } as const;
 export const WALL = { key: keyOf(manifest.wall.file), cornerPx: manifest.wall.nineSliceCornerPx, corner: manifest.wall.cornerMapUnits } as const;
 export const SITE = { key: keyOf(manifest.site.file), circlePx: manifest.site.circleRadiusPx } as const;
-export const TITLE = { background: keyOf(manifest.title.background), logo: keyOf(manifest.title.logo) } as const;
+export const TITLE_BACKGROUND = keyOf(manifest.title.background);
 
 export function memberKey(index: number): string {
   return MEMBERS[index % MEMBERS.length]!;

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
@@ -6,6 +7,14 @@ export default defineConfig({
   // Phaser alone is larger than the default warning limit.
   build: { chunkSizeWarningLimit: 2000 },
   plugins: [
+    {
+      // The licence of the typeface has to travel with it.
+      name: 'font-licence',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'fonts/OFL.txt', source: readFileSync('art/v2/fonts/OFL.txt') });
+      },
+    },
     VitePWA({
       // The page decides when a new version takes over, see src/pwa.ts.
       registerType: 'prompt',
@@ -16,8 +25,8 @@ export default defineConfig({
         description: 'You are the whole team.',
         display: 'fullscreen',
         orientation: 'landscape',
-        background_color: '#05070c',
-        theme_color: '#05070c',
+        background_color: '#121315',
+        theme_color: '#121315',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -25,7 +34,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,txt}'],
         maximumFileSizeToCacheInBytes: 5_000_000,
         clientsClaim: true,
         cleanupOutdatedCaches: true,

@@ -29,10 +29,15 @@ export function currentLevel({ won }: Progress): MapData {
   return MAPS[Math.min(won, MAPS.length - 1)]!;
 }
 
-/** Whether a level may be played in the Challenge. Free Play knows no locks. */
+/** Whether a level may be played in the Challenge. The level screen knows no locks. */
 export function isUnlocked({ won }: Progress, mapId: string): boolean {
   const index = indexOf(mapId);
   return index >= 0 && index <= won;
+}
+
+/** How many levels were won at any time, in the Challenge or from the level screen. */
+export function countWon({ won, best }: Progress): number {
+  return MAPS.filter(({ id }, i) => i < won || best[id]?.won).length;
 }
 
 /** The level after this one, or null after the last. */

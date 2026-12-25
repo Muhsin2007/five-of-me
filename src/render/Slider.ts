@@ -1,9 +1,8 @@
 import type Phaser from 'phaser';
 import { label } from './label';
-import { COLOR } from './palette';
+import { COLOR, LEFT, SECONDARY, TEXT } from './palette';
 
-const WIDTH = 560;
-const HEIGHT = 80;
+const BAR = { x: 480, width: 480, height: 80 } as const;
 /** One step is 5 %. */
 const STEPS = 20;
 
@@ -20,24 +19,21 @@ export interface SliderOptions {
 export class Slider {
   private readonly bar: Phaser.GameObjects.Graphics;
   private readonly percent: Phaser.GameObjects.Text;
-  private readonly left: number;
   private dragging = false;
   private value = 0;
 
-  /** `x` is the middle of the bar. */
-  constructor(scene: Phaser.Scene, x: number, private readonly y: number, text: string, options: SliderOptions) {
-    this.left = x - WIDTH / 2;
-    label(scene, this.left - 50, y, 40, text, undefined, 1);
-    this.percent = label(scene, this.left + WIDTH + 50, y, 40, '', undefined, 0).setName(`percent:${text}`);
+  constructor(scene: Phaser.Scene, private readonly y: number, text: string, options: SliderOptions) {
+    label(scene, LEFT, y, 46, text, TEXT, 0, 600);
+    this.percent = label(scene, BAR.x + BAR.width + 36, y, 32, '', SECONDARY).setName(`percent:${text}`);
     // Much higher than the bar that is drawn, so that it is easy to hit.
-    const area = scene.add.rectangle(x, y, WIDTH + 40, HEIGHT, COLOR.shade, 0.01).setName(`button:${text}`);
+    const area = scene.add.rectangle(BAR.x + BAR.width / 2, y, BAR.width + 40, BAR.height, COLOR.background, 0.01).setName(`button:${text}`);
     area.setInteractive({ useHandCursor: true });
     this.bar = scene.add.graphics();
     this.set(options.value);
 
     const follow = (pointer: Phaser.Input.Pointer): void => {
       const before = this.value;
-      this.set(Math.round(((pointer.x - this.left) / WIDTH) * STEPS) / STEPS);
+      this.set(Math.round(((pointer.x - BAR.x) / BAR.width) * STEPS) / STEPS);
       if (this.value !== before) options.onChange(this.value);
     };
     const release = (): void => {
@@ -62,11 +58,10 @@ export class Slider {
 
   set(value: number): void {
     this.value = Math.min(Math.max(value, 0), 1);
-    const { bar, left, y } = this;
-    const at = this.value * WIDTH;
-    bar.clear().fillStyle(COLOR.button).fillRoundedRect(left, y - 8, WIDTH, 16, 8);
-    if (at >= 16) bar.fillStyle(COLOR.ownHover).fillRoundedRect(left, y - 8, at, 16, 8);
-    bar.fillStyle(COLOR.white).fillCircle(left + at, y, 20);
+    const { bar, y } = this;
+    const at = this.value * BAR.width;
+    bar.clear().fillStyle(COLOR.quiet).fillRect(BAR.x, y - 5, BAR.width, 10);
+    bar.fillStyle(COLOR.text).fillRect(BAR.x, y - 5, at, 10).fillRect(BAR.x + at - 5, y - 20, 10, 40);
     this.percent.setText(`${Math.round(this.value * 100)}%`);
   }
 }

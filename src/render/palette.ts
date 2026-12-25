@@ -1,34 +1,49 @@
-/** Colours and type shared by everything that draws. */
+/** Colours and type of the whole game. No scene uses a colour that is not in this file. */
 
 export const COLOR = {
-  /** Of the small pictures of the maps. In the game the floor is a picture. */
-  floor: 0x1d2739,
-  wall: 0xaeb6c6,
-  shade: 0x05070c,
-  white: 0xffffff,
-  button: 0x2a3142,
-  buttonHover: 0x3d4760,
-  row: 0x1b202c,
-  /** The player's own row and the main button of a screen. */
-  own: 0x2f6f4f,
-  ownHover: 0x3c8c64,
-  /** Reserved for guards and what they are about to do. */
-  danger: 0xff2e3f,
+  background: 0x121315,
+  /** Text, the selected row, the ring of the live player, the timer. */
+  text: 0xece8df,
+  /** The same row while it is held down. */
+  pressed: 0xcfcabd,
+  /** Notes, hints and whatever cannot be used right now. */
+  secondary: 0x9a978f,
+  /** Enemies and their cones. Never a button. */
+  enemy: 0xc8303c,
+  /** What enemies shoot, and where they aim. */
+  enemyShot: 0xff4a57,
+  /** Of the small flat maps. In a level the floor and the walls are pictures. */
+  floor: 0x24262a,
+  wall: 0x9a978f,
+  /** Behind rows of a table and the track of a slider. */
+  quiet: 0x24262a,
 } as const;
 
-/** One colour per member, by index. None of them may be close to `danger`. */
-const MEMBER_COLORS = [0x38b6ff, 0xffe14a, 0x3ddc84, 0xb98aff, 0xff9f2e] as const;
+/** One colour per member, by index. Only used for that member: ring, number, route, name. */
+const MEMBER_COLORS = [0x4e97d8, 0xe8b23a, 0x5bb882, 0x9a80d8, 0xe77b3c] as const;
 
 export function memberColor(index: number): number {
   return MEMBER_COLORS[index % MEMBER_COLORS.length]!;
 }
 
-export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+/** `0xece8df` as text needs it: `#ece8df`. */
+export const css = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+
+export const TEXT = css(COLOR.text);
+export const SECONDARY = css(COLOR.secondary);
+export const DARK = css(COLOR.background);
+
+/** Every screen starts at this line on the left and ends at the same distance on the right. */
+export const LEFT = 96;
+export const RIGHT = 1600 - LEFT;
 
 /** Radius of the ring around every member. */
-export const MEMBER_RING = 31;
+export const MEMBER_RING = 40;
 
-/** Drawing order of the layers, from art/README.md. */
+/** How much of the floor a cone covers. */
+export const CONE_ALPHA = 0.2;
+
+/** Drawing order of the layers, from art/v2/README.md. */
 export const DEPTH = {
   /** Floor, site and the shadows of the walls. */
   floor: 0,
@@ -41,7 +56,7 @@ export const DEPTH = {
   units: 4,
   /** Aiming lines, shots, pieces. */
   effects: 5,
-  /** Capture ring, rings and badges of the members. */
+  /** Capture ring, rings and numbers of the members. */
   marks: 6,
   numbers: 6.5,
   hud: 7,

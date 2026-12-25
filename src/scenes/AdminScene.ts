@@ -11,15 +11,18 @@ import { MAPS, getMap } from '../maps';
 import { Button, type ButtonOptions } from '../render/Button';
 import { fitText } from '../render/fit';
 import { label } from '../render/label';
-import { COLOR } from '../render/palette';
+import { Menu } from '../render/Menu';
+import { LEFT, RIGHT, SECONDARY, TEXT } from '../render/palette';
+import { heading, openScreen } from '../render/screen';
 import { ClickLock } from './ClickLock';
 import { leaveTo, playScene } from './navigation';
 
 const PAGE = 8;
-const FIRST_ROW = 300;
-const ROW_STEP = 52;
-const LEFT = 130;
-const WIDTH = 1340;
+const FIRST_ROW = 332;
+const ROW_STEP = 48;
+const WIDTH = RIGHT - LEFT;
+/** Between two words of the bottom row. */
+const GAP = 30;
 const NOT_KEPT = 'Storage is unavailable, so this was not kept';
 
 /** For the staff of the booth. Opened by holding the bottom left corner of the main menu. */
@@ -27,6 +30,7 @@ export class AdminScene extends Phaser.Scene {
   private mapId!: string;
   private page = 0;
   private lock!: ClickLock;
+  private menu!: Menu;
   /** The question on screen, or null. While it is open, only its two buttons exist. */
   private question: { text: string; onYes: () => void } | null = null;
   private notice = '';
@@ -44,9 +48,9 @@ export class AdminScene extends Phaser.Scene {
     this.notice = '';
     this.content = [];
     this.lock = new ClickLock(this);
-    const { width, height } = this.scale;
-    this.add.rectangle(width / 2, height / 2, width, height, COLOR.shade);
-    label(this, width / 2, 50, 48, 'BOOTH ADMIN');
+    this.menu = new Menu(this);
+    openScreen(this);
+    heading(this, 'Booth admin', 78);
     this.show();
   }
 
@@ -56,70 +60,71 @@ export class AdminScene extends Phaser.Scene {
 
   private show(): void {
     this.shown = this.board.revision;
+    const selected = this.menu.selected?.name;
+    this.menu.clear();
     this.content.forEach((item) => item.destroy());
     this.content = [];
     if (this.question) this.showQuestion(this.question);
     else this.showLists();
+    // The first choice of a question is the one that deletes nothing.
+    this.menu.selectNamed(selected ?? 'Main menu');
   }
 
   private showLists(): void {
     const { mapId } = this;
     MAPS.forEach(({ id, name }, i) => {
-      this.button(LEFT + 34 + i * 80, 125, 68, `${i + 1}`, () => { this.mapId = id; this.page = 0; this.refresh(); },
-        { name, fill: id === mapId ? COLOR.buttonHover : COLOR.row });
+      this.button(LEFT + i * 60, 160, `${i + 1}`, () => { this.mapId = id; this.page = 0; this.refresh(); }, { name, size: 36, height: 56 })
+        .setQuiet(id !== mapId);
     });
-    this.text(LEFT + 9 * 80 + 20, 125, 36, getMap(mapId).name).setName('level');
+    this.text(LEFT + 9 * 60 + 20, 160, 36, getMap(mapId).name).setName('level');
 
     const played = this.board.played;
     const [stats] = statsByMap(played, [mapId]);
     if (stats) {
       const median = stats.medianWinSeconds === null ? '-' : `${stats.medianWinSeconds.toFixed(2)} s`;
       const bySize = stats.winsByMembers.map((wins, i) => `${i + 1}: ${wins}`).join('   ');
-      this.text(LEFT, 195, 28, `Runs: ${stats.runs}, wins: ${stats.wins}, median win ${median}`).setName('stats');
-      this.text(LEFT, 238, 26, `Wins by team size   ${bySize}`, '#c4cbdb');
+      this.text(LEFT, 222, 28, `Runs: ${stats.runs}, wins: ${stats.wins}, median win ${median}`).setName('stats');
+      this.text(LEFT, 264, 28, `Wins by team size   ${bySize}`, SECONDARY);
     }
 
     const runs = played.filter((run) => run.mapId === mapId).sort(compareRuns);
     const pages = Math.max(1, Math.ceil(runs.length / PAGE));
     this.page = Math.min(this.page, pages - 1);
     runs.slice(this.page * PAGE, (this.page + 1) * PAGE).forEach((run, i) => this.addRow(run, FIRST_ROW + i * ROW_STEP));
-    if (runs.length === 0) this.text(LEFT, FIRST_ROW, 30, 'No runs of players on this level', '#c4cbdb');
+    if (runs.length === 0) this.text(LEFT, FIRST_ROW, 30, 'No runs of players on this level', SECONDARY);
     if (pages > 1) {
-      this.text(LEFT + WIDTH - 150, 215, 28, `${this.page + 1} / ${pages}`, '#c4cbdb', 0.5);
-      this.button(LEFT + WIDTH - 260, 215, 80, '<', () => this.turn(-1, pages), { name: 'previous page' });
-      this.button(LEFT + WIDTH - 40, 215, 80, '>', () => this.turn(1, pages), { name: 'next page' });
+      this.text(RIGHT - 340, 264, 28, `Page ${this.page + 1} of ${pages}`, SECONDARY, 1);
+      this.button(RIGHT - 110, 264, 'Previous', () => this.turn(-1, pages), { name: 'previous page', size: 28, height: 48, align: 'right' });
+      this.button(RIGHT, 264, 'Next', () => this.turn(1, pages), { name: 'next page', size: 28, height: 48, align: 'right' });
     }
 
     const today = playedOn(played, Date.now());
     const isDefault = loadDefaultMap() === mapId;
-    this.text(this.scale.width / 2, 755, 26, this.notice, '#ffe14a', 0.5).setName('notice');
+    this.text(LEFT, 762, 28, this.notice, TEXT).setName('notice');
     const booth = isBoothMode();
-    this.button(240, 825, 220, 'Main menu', () => leaveTo(this, 'menu'), { fill: COLOR.own, hover: COLOR.ownHover });
-    this.button(500, 825, 270, isDefault ? 'Default level' : 'Make default', () => this.makeDefault(), { name: 'default level' });
-    this.button(800, 825, 300, `Booth mode: ${booth ? 'on' : 'off'}`, () => this.switchBooth(!booth), {
-      name: 'booth mode', fill: booth ? COLOR.own : COLOR.button, hover: booth ? COLOR.ownHover : COLOR.buttonHover,
-    });
-    this.button(1082, 825, 234, 'Export CSV', () => this.exportCsv(played));
-    this.button(1340, 825, 250, 'Clear today', () => this.ask(
+    const { right } = this.button(LEFT, 835, 'Main menu', () => leaveTo(this, 'menu'));
+    const level = this.button(right + GAP, 835, isDefault ? 'Default level' : 'Make default', () => this.makeDefault(), { name: 'default level' });
+    const mode = this.button(level.right + GAP, 835, `Booth mode: ${booth ? 'on' : 'off'}`, () => this.switchBooth(!booth), { name: 'booth mode' });
+    const csv = this.button(mode.right + GAP, 835, 'Export CSV', () => this.exportCsv(played));
+    this.button(csv.right + GAP, 835, 'Clear today', () => this.ask(
       `Delete all runs of today (${today.length}), on every level?`, () => this.remove(today)));
   }
 
   private showQuestion({ text, onYes }: { text: string; onYes: () => void }): void {
-    const middle = this.scale.width / 2;
-    fitText(this.text(middle, 340, 46, text, '#ffffff', 0.5).setName('question'), WIDTH);
-    this.text(middle, 410, 32, 'This cannot be undone.', '#ffe14a', 0.5);
-    this.button(middle - 190, 540, 340, 'Cancel', () => this.answer(() => {}));
-    this.button(middle + 190, 540, 340, 'Delete', () => this.answer(onYes), { fill: 0x8c2430, hover: 0xb03040 });
+    fitText(this.text(LEFT, 260, 46, text).setName('question'), WIDTH);
+    this.text(LEFT, 325, 32, 'This cannot be undone.', SECONDARY);
+    this.button(LEFT, 440, 'Cancel', () => this.answer(() => {}), { size: 46 });
+    this.button(LEFT, 506, 'Delete', () => this.answer(onYes), { size: 46 });
   }
 
   private addRow(run: Run, y: number): void {
     const { nick, createdAt } = run;
     fitText(this.text(LEFT, y, 28, nick), 380);
-    this.text(LEFT + 400, y, 28, describeResult(run, getMap(run.mapId).guards.length));
-    this.text(LEFT + 1000, y, 24, new Date(createdAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }), '#c4cbdb');
-    this.button(LEFT + WIDTH - 60, y, 120, 'Delete', () => this.ask(`Delete the run of ${nick}?`, () => this.remove([run])), {
-      name: `delete ${run.id}`, size: 24,
-    }, 42);
+    this.text(LEFT + 420, y, 28, describeResult(run, getMap(run.mapId).guards.length));
+    this.text(LEFT + 940, y, 24, new Date(createdAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }), SECONDARY);
+    this.button(RIGHT, y, 'Delete', () => this.ask(`Delete the run of ${nick}?`, () => this.remove([run])), {
+      name: `delete ${run.id}`, size: 28, height: 44, align: 'right',
+    });
   }
 
   private ask(text: string, onYes: () => void): void {
@@ -142,7 +147,7 @@ export class AdminScene extends Phaser.Scene {
   private makeDefault(): void {
     const kept = saveDefaultMap(this.mapId);
     playScene(this).freeLevel = this.mapId;
-    this.notice = kept ? `Free Play opens with ${getMap(this.mapId).name}` : NOT_KEPT;
+    this.notice = kept ? `Levels opens with ${getMap(this.mapId).name}` : NOT_KEPT;
     this.show();
   }
 
@@ -180,9 +185,9 @@ export class AdminScene extends Phaser.Scene {
     return item;
   }
 
-  private button(
-    x: number, y: number, width: number, text: string, onClick: () => void, options: ButtonOptions = {}, height = 66,
-  ): void {
-    this.content.push(new Button(this, x, y, width, height, text, onClick, { size: 32, ready: this.lock.isOpen, ...options }));
+  private button(x: number, y: number, text: string, onClick: () => void, options: ButtonOptions = {}): Button {
+    const button = this.menu.add(new Button(this, x, y, text, onClick, { size: 36, ready: this.lock.isOpen, ...options }));
+    this.content.push(button);
+    return button;
   }
 }

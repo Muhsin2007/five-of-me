@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { loadArt, makeShadows } from '../render/art';
-import { label } from '../render/label';
-import { COLOR, memberColor } from '../render/palette';
+import { loadFonts } from '../render/fonts';
+import { COLOR, LEFT, TEXT } from '../render/palette';
+import { line } from '../render/screen';
+import { warmUp } from '../render/warmUp';
 
-const BAR = { width: 520, height: 16 } as const;
+const BAR = { width: 430, height: 4 } as const;
 
-/** Loads all pictures before anything else appears. The bar is the only thing drawn without them. */
+/** Loads all pictures and the typeface before anything else appears. Until then there is only a bar and no text. */
 export class LoadingScene extends Phaser.Scene {
   private failed = false;
 
@@ -15,10 +17,9 @@ export class LoadingScene extends Phaser.Scene {
 
   preload(): void {
     this.failed = false;
-    const x = (this.scale.width - BAR.width) / 2;
     const y = this.scale.height / 2;
-    this.add.rectangle(x, y, BAR.width, BAR.height, COLOR.row).setOrigin(0, 0.5);
-    const bar = this.add.rectangle(x, y, 1, BAR.height, memberColor(0)).setOrigin(0, 0.5);
+    this.add.rectangle(LEFT, y, BAR.width, BAR.height, COLOR.quiet).setOrigin(0, 0.5);
+    const bar = this.add.rectangle(LEFT, y, 1, BAR.height, COLOR.text).setOrigin(0, 0.5);
     this.load.on(Phaser.Loader.Events.PROGRESS, (value: number) => {
       bar.width = Math.max(1, BAR.width * value);
     });
@@ -27,20 +28,21 @@ export class LoadingScene extends Phaser.Scene {
   }
 
   create(): void {
-    if (this.failed) {
-      this.offerRetry();
-      return;
-    }
-    makeShadows(this.textures);
-    // It launches the intro and stays asleep below the menus.
-    this.scene.start('play');
+    // It never fails, and it never takes longer than a few seconds.
+    void loadFonts().then(() => {
+      if (this.failed) return this.offerRetry();
+      makeShadows(this.textures);
+      warmUp(this);
+      // It launches the intro and stays asleep below the menus.
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => this.scene.start('play'));
+    });
   }
 
   /** Only the missing pictures are asked for again. */
   private offerRetry(): void {
-    const { width, height } = this.scale;
-    label(this, width / 2, height / 2 - 70, 40, 'Some pictures did not load.');
-    label(this, width / 2, height / 2 + 70, 32, 'Click to try again', '#c4cbdb');
+    const y = this.scale.height / 2;
+    line(this, y - 90, 'Some pictures did not load.', TEXT, 46);
+    line(this, y + 60, 'Click to try again');
     const retry = (): void => { this.scene.restart(); };
     this.input.once('pointerdown', retry);
     this.input.once('pointerdownoutside', retry);

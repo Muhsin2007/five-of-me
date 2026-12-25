@@ -31,12 +31,14 @@ it('the production build contains neither the tuning panel nor the test hook', (
   }
 });
 
-it('of the folder art only the pictures of the game are built in, and they are smaller than 4 MB', () => {
+it('of the folder art only the version 2 pictures, the typeface and its licence are built in, and the pictures are smaller than 4 MB', () => {
   const assets = output.filter((file) => file.type === 'asset');
-  const pictures = readdirSync('art').filter((file) => /\.(png|webp)$/.test(file) && file !== 'preview-gameplay.png');
-  expect(pictures).toHaveLength(24);
-  const art = assets.filter(({ originalFileNames }) => originalFileNames.some((file) => file.startsWith('art/')));
-  expect(art.flatMap(({ originalFileNames }) => originalFileNames).sort()).toEqual(pictures.map((file) => `art/${file}`).sort());
-  expect(assets.filter(({ fileName }) => /preview|readme|blend/i.test(fileName))).toEqual([]);
+  const pictures = readdirSync('art/v2').filter((file) => /\.(png|webp)$/.test(file));
+  expect(pictures).toHaveLength(23);
+  const art = assets.filter(({ originalFileNames }) => originalFileNames.some((file) => /^art\/.*\.(png|webp)$/.test(file)));
+  expect(art.flatMap(({ originalFileNames }) => originalFileNames).sort()).toEqual(pictures.map((file) => `art/v2/${file}`).sort());
+  expect(assets.filter(({ fileName }) => /preview|readme|blend|mockup/i.test(fileName))).toEqual([]);
+  expect(assets.filter(({ fileName }) => fileName.endsWith('.woff2'))).toHaveLength(3);
+  expect(assets.map(({ fileName }) => fileName)).toContain('fonts/OFL.txt');
   expect(art.reduce((sum, { source }) => sum + source.length, 0)).toBeLessThan(4_000_000);
 });

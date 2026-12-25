@@ -3,7 +3,7 @@ import type { MapData, Rect } from '../maps/types';
 import { FLOOR, SITE, WALL, imageOf } from './art';
 import { DEPTH } from './palette';
 
-const WALL_SHADOW = { x: 10, y: -16, alpha: 0.45, blur: 10 } as const;
+const WALL_SHADOW = { x: 10, y: 12, alpha: 0.5, blur: 10 } as const;
 
 /** Textures of worlds that exist at the same time need different names. */
 let count = 0;

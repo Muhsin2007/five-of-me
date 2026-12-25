@@ -11,7 +11,7 @@ import type { PlayScene } from './PlayScene';
  * list it in main.ts, and give the menu one more entry (see MenuScene).
  */
 
-/** Challenge: the levels in order. Free Play: any level at any time. The rules are the same. */
+/** Challenge: Play goes through the levels in order. Free: started from the level screen. The rules are the same. */
 export type Mode = 'challenge' | 'free';
 
 export interface FinishedData {
@@ -56,7 +56,7 @@ export function afterRun(finished: FinishedRun): Destination {
   const results: Destination = { key: 'results', data: { finished } satisfies FinishedData };
   if (!record || isTuned()) return results;
   if (!record.won) return { key: 'loss', data: { finished } satisfies FinishedData };
-  const data: ReplayData = { run: record, next: results, caption: 'YOUR WIN', finished };
+  const data: ReplayData = { run: record, next: results, caption: 'Your win', finished };
   return { key: 'replay', data };
 }
 
@@ -92,7 +92,7 @@ export function nextLevel(from: Phaser.Scene, mapId: string): void {
   startRun(from);
 }
 
-export function openFreePlay(from: Phaser.Scene): void {
+export function openLevels(from: Phaser.Scene): void {
   const play = playScene(from);
   play.select(play.freeLevel, 'free');
   open(from, { key: 'levels' });

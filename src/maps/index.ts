@@ -19,6 +19,11 @@ export function levelNumber(id: string): number {
   return MAPS.indexOf(getMap(id)) + 1;
 }
 
+/** "Level 4, Shield Wall". */
+export function levelTitle(id: string): string {
+  return `Level ${levelNumber(id)}, ${getMap(id).name}`;
+}
+
 export function getMap(id: string): MapData {
   const map = MAPS.find((m) => m.id === id);
   if (!map) throw new Error(`Unknown map: ${id}`);

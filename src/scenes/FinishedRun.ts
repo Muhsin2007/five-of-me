@@ -11,11 +11,14 @@ export class FinishedRun {
   readonly record: Run | null;
   readonly practice: boolean;
   readonly mapId: string;
+  /** How the last round ended, if it was lost. */
+  readonly reason: string;
   private saved: Run | null = null;
 
   constructor(run: RunState, private readonly board: Board, createdAt = Date.now()) {
     this.practice = run.practice;
     this.mapId = run.map.id;
+    this.reason = run.sim.members.some((member) => member.alive) ? 'Time ran out' : 'Nobody left';
     let record: Run | null = null;
     try {
       record = verifyRun(recordRun(run, { createdAt, source: 'player' }));

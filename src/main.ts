@@ -18,10 +18,15 @@ import { PauseScene } from './scenes/PauseScene';
 import { PlayScene } from './scenes/PlayScene';
 import { ReplayScene } from './scenes/ReplayScene';
 import { ResultsScene } from './scenes/ResultsScene';
+import { NickScene } from './scenes/NickScene';
+import { AttractScene } from './scenes/AttractScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import type { Phase } from './scenes/RunFlow';
 import { progress } from './progress';
 import type { Progress } from './progress/progress';
+import { loadFonts } from './render/fonts';
+import { MAX_TEXTURES } from './render/warmUp';
+import { COLOR } from './render/palette';
 import { settings } from './settings';
 import type { RunState } from './sim/run';
 
@@ -63,6 +68,9 @@ declare global {
   }
 }
 
+// Together with the pictures. The loading screen waits for both.
+void loadFonts();
+
 const board = new Board();
 const play = new PlayScene(board, loadDefaultMap());
 const replay = new ReplayScene();
@@ -73,7 +81,7 @@ const game = new Phaser.Game({
   parent: 'game',
   width: 1600,
   height: 900,
-  backgroundColor: '#000000',
+  backgroundColor: COLOR.background,
   banner: false,
   disableContextMenu: true,
   audio: { noAudio: true },
@@ -85,10 +93,10 @@ const game = new Phaser.Game({
     activePointers: 2,
   },
   // The portraits are often shown much smaller than they are.
-  render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
+  render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR', maxTextures: MAX_TEXTURES },
   // Later scenes are drawn on top. Only the first one starts by itself.
   scene: [
-    new LoadingScene(), play, new IntroScene(), new MenuScene(board), new LevelsScene(), new MeetScene(), new LossScene(board), new ResultsScene(board),
+    new LoadingScene(), play, new IntroScene(), new MenuScene(board), new AttractScene(board), new LevelsScene(), new MeetScene(), new LossScene(board), new ResultsScene(board), new NickScene(),
     new BoardScene(board), new EndingScene(), replay, new PauseScene(), new SettingsScene(), new AdminScene(board), idle,
   ],
 });

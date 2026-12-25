@@ -2,11 +2,12 @@ import Phaser from 'phaser';
 import { IdleTimer } from '../booth/idle';
 import { isBoothMode } from '../booth/boothMode';
 import { loadDefaultMap } from '../booth/defaultMap';
+import { forgetLastNick, loadLastNick } from '../booth/lastNick';
 import { IDLE } from '../config';
 import { progress } from '../progress';
 import { NO_PROGRESS } from '../progress/progress';
 import { label } from '../render/label';
-import { COLOR } from '../render/palette';
+import { COLOR, LEFT, SECONDARY, TEXT } from '../render/palette';
 import { open, playScene } from './navigation';
 import type { ReplayScene } from './ReplayScene';
 
@@ -41,10 +42,10 @@ export class IdleScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     const middle = width / 2;
-    this.seconds = label(this, middle, height / 2 + 50, 48, '', '#ffe14a').setName('idle');
+    this.seconds = label(this, LEFT, height / 2 + 45, 46, '', SECONDARY).setName('idle');
     this.warning = this.add.container(0, 0, [
-      this.add.rectangle(middle, height / 2, width, 260, COLOR.shade, 0.88),
-      label(this, middle, height / 2 - 45, 72, 'Still there?'),
+      this.add.rectangle(middle, height / 2, width, 260, COLOR.background, 0.94),
+      label(this, LEFT, height / 2 - 40, 84, 'Still there?', TEXT, 0, 700),
       this.seconds,
     ]).setVisible(false);
     this.lastTime = performance.now();
@@ -76,8 +77,8 @@ export class IdleScene extends Phaser.Scene {
       this.timer.setLimit(limit);
     } else if (this.timer.advance(Math.min(elapsed, MAX_GAP_MS))) this.goHome(key, screen);
 
-    // The main menu has nowhere to return to.
-    const left = key === 'menu' ? null : this.timer.secondsLeft;
+    // The main menu and the run it shows have nowhere to return to.
+    const left = key === 'menu' || key === 'attract' ? null : this.timer.secondsLeft;
     this.warning.setVisible(left !== null);
     if (left !== null) this.seconds.setText(`Back to the main menu in ${left}`);
   }
@@ -91,6 +92,8 @@ export class IdleScene extends Phaser.Scene {
       this.lastAt = at;
     }
     this.touch();
+    const screen = this.screen();
+    if (screen?.scene.key === 'attract') open(screen, { key: 'menu' });
   };
 
   /** The open screen above the game, or null while a run is on. */
@@ -102,7 +105,10 @@ export class IdleScene extends Phaser.Scene {
     switch (key) {
       case 'intro': return null;
       case 'play': return IDLE.playMs;
-      case 'menu': case 'admin': return IDLE.staffMs;
+      case 'menu': return IDLE.demoMs;
+      // Together with the time in the menu, everything is ready for a new visitor after staffMs.
+      case 'attract': return IDLE.staffMs - IDLE.demoMs;
+      case 'admin': return IDLE.staffMs;
       // Watching needs no input. It ends by itself, unless the recording cannot be played.
       case 'replay': return (this.scene.get('replay') as ReplayScene).run ? null : IDLE.screenMs;
       default: return IDLE.screenMs;
@@ -110,11 +116,18 @@ export class IdleScene extends Phaser.Scene {
   }
 
   private goHome(key: string, screen: Phaser.Scene | null): void {
+    if (key === 'menu') {
+      open(screen!, { key: 'attract' });
+      return;
+    }
     const play = playScene(this);
-    const startOver = isBoothMode() && progress.current !== NO_PROGRESS;
-    if (startOver) progress.reset();
+    const startOver = isBoothMode() && (progress.current !== NO_PROGRESS || loadLastNick() !== '');
+    if (startOver) {
+      progress.reset();
+      forgetLastNick();
+    }
     play.freeLevel = loadDefaultMap();
-    if (key === 'menu' && !startOver) {
+    if (key === 'attract' && !startOver) {
       this.timer.input();
       return;
     }

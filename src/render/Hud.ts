@@ -1,22 +1,21 @@
 import type Phaser from 'phaser';
 import { HUD, SIM } from '../config';
 import type { RunState } from '../sim/run';
+import { Clock } from './Clock';
 import { fitText } from './fit';
-import { COLOR, DEPTH, FONT, MEMBER_RING } from './palette';
+import { label } from './label';
+import { COLOR, DARK, DEPTH, LEFT, MEMBER_RING, SECONDARY, TEXT } from './palette';
 import type { Pose } from './poses';
 
-const LOW_TIME_TICKS = 3 * SIM.tickRate;
-
-function isBehind({ x, y, w, h }: typeof HUD.timer, unit: Pose): boolean {
-  const r = MEMBER_RING;
-  return unit.x > x - r && unit.x < x + w + r && unit.y > y - r && unit.y < y + h + r;
-}
+/** From the ring of a unit to the hint beside it. */
+const GAP = MEMBER_RING + 16;
+const COUNTERS_GAP = 24;
 
 /** Everything that is not part of the world: timer, counters, prompts and overlays. */
 export class Hud {
-  private readonly plate: Phaser.GameObjects.Graphics;
-  private readonly timer: Phaser.GameObjects.Text;
-  private readonly status: Phaser.GameObjects.Text;
+  private readonly timer: Clock;
+  private readonly round: Phaser.GameObjects.Text;
+  private readonly guards: Phaser.GameObjects.Text;
   private readonly speed: Phaser.GameObjects.Text;
   private readonly champion: Phaser.GameObjects.Text;
   private readonly prompt: Phaser.GameObjects.Text;
@@ -29,27 +28,21 @@ export class Hud {
     private readonly width: number,
     private readonly height: number,
   ) {
-    const middle = width / 2;
-    this.plate = scene.add.graphics().setDepth(DEPTH.hud);
     const { timer, counters, champion } = HUD;
-    this.plate.fillStyle(COLOR.shade, 0.72).fillRoundedRect(timer.x, timer.y, timer.w, timer.h, 18);
+    // The thin dark edge keeps the text readable where a cone or a route passes behind it.
+    const text = (x: number, y: number, size: number, color: string): Phaser.GameObjects.Text =>
+      label(scene, x, y, size, '', color, 0, 600).setStroke(DARK, 4).setDepth(DEPTH.hud);
 
-    const text = (x: number, y: number, size: number, depth: number): Phaser.GameObjects.Text =>
-      scene.add
-        .text(x, y, '', {
-          fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color: '#ffffff',
-          stroke: '#05070c', strokeThickness: Math.round(size / 6),
-        })
-        .setDepth(depth);
-
-    this.timer = text(timer.x + timer.w / 2, timer.y + timer.h / 2, 76, DEPTH.hud).setOrigin(0.5);
-    this.speed = text(timer.x + timer.w + 16, timer.y + timer.h / 2, 40, DEPTH.hud).setOrigin(0, 0.5).setText('3x');
-    this.status = text(counters.x + 8, counters.y + counters.h / 2, 30, DEPTH.hud).setOrigin(0, 0.5);
-    this.champion = text(champion.x + 8, champion.y + champion.h / 2, 24, DEPTH.hud).setOrigin(0, 0.5).setColor('#c4cbdb');
-    this.prompt = text(0, 0, 34, DEPTH.hud).setOrigin(0, 0.5);
+    this.timer = new Clock(scene, timer.x + timer.w / 2, timer.y + timer.h / 2, 76);
+    this.speed = text(timer.x + timer.w, timer.y + timer.h / 2 + 8, 32, SECONDARY).setText('3x');
+    this.round = text(counters.x, counters.y + counters.h / 2, 32, TEXT);
+    this.guards = text(counters.x, counters.y + counters.h / 2, 32, SECONDARY);
+    this.champion = text(champion.x, champion.y + champion.h / 2, 26, SECONDARY);
+    this.prompt = text(0, 0, 32, TEXT);
     this.shade = scene.add.graphics().setDepth(DEPTH.overlay);
-    this.title = text(middle, height / 2 - 34, 84, DEPTH.overlayText).setOrigin(0.5);
-    this.subtitle = text(middle, height / 2 + 62, 44, DEPTH.overlayText).setOrigin(0.5);
+    const middle = height / 2;
+    this.title = label(scene, LEFT, middle - 34, 150, '', TEXT, 0, 700).setDepth(DEPTH.overlayText);
+    this.subtitle = label(scene, LEFT, middle + 74, 46, '', SECONDARY, 0, 500).setDepth(DEPTH.overlayText);
     this.speed.setVisible(false);
     this.prompt.setVisible(false);
   }
@@ -58,14 +51,17 @@ export class Hud {
     const { sim } = run;
     const left = SIM.roundTicks - sim.tick;
     // Rounded up, so 0.0 appears only when the time is really over.
-    this.timer.setText((Math.ceil((left * 10) / SIM.tickRate) / 10).toFixed(1));
-    this.timer.setColor(left <= LOW_TIME_TICKS ? '#ffe14a' : '#ffffff');
-    this.status.setText(
-      `Round ${run.round}/${SIM.maxMembers}   Guards ${sim.kills}/${sim.guards.length}`,
-    );
+    this.timer.set((Math.ceil((left * 10) / SIM.tickRate) / 10).toFixed(1));
+    this.round.setText(`Round ${run.round} of ${SIM.maxMembers}`);
+    this.guards.setText(`Guards ${sim.kills} of ${sim.guards.length}`).setX(this.round.x + this.round.width + COUNTERS_GAP);
     this.speed.setVisible(fastForward);
-    // Nobody may disappear behind the timer.
-    this.plate.setAlpha(sim.members.some((m) => m.alive && isBehind(HUD.timer, m)) ? 0.45 : 1);
+  }
+
+  /** Nothing of it may show while a screen is open on top, or between two rounds. */
+  setVisible(visible: boolean): void {
+    this.timer.setVisible(visible);
+    for (const text of [this.round, this.guards, this.champion]) text.setVisible(visible);
+    if (!visible) for (const text of [this.speed, this.prompt]) text.setVisible(false);
   }
 
   /** Show a hint beside the character, or hide it with null. */
@@ -73,25 +69,31 @@ export class Hud {
     this.prompt.setVisible(message !== null);
     if (message === null) return;
     this.prompt.setText(message);
-    const gap = 44;
-    const fitsRight = beside.x + gap + this.prompt.width <= this.width;
+    const fitsRight = beside.x + GAP + this.prompt.width <= this.width;
     this.prompt.setOrigin(fitsRight ? 0 : 1, 0.5);
-    this.prompt.setPosition(beside.x + (fitsRight ? gap : -gap), beside.y);
+    this.prompt.setPosition(beside.x + (fitsRight ? GAP : -GAP), beside.y);
   }
 
   /** The run to beat, or null without a champion. */
   showChampion(line: string | null): void {
     this.champion.setText(line ?? '');
-    fitText(this.champion, HUD.champion.w - 16);
+    fitText(this.champion, HUD.champion.w);
   }
 
-  /** The 3-2-1 after a pause. */
+  /** The 3-2-1 after a pause. The map has to stay visible. */
   showCountdown(count: number): void {
-    this.showOverlay(String(count), 'Get ready', 0.35);
+    this.showOverlay(String(count), 'Get ready', 0.5);
   }
 
   showNextRound(round: number): void {
-    this.showOverlay(`ROUND ${round}`, `now there are ${round} of you`, 0.45);
+    this.showOverlay(`Round ${round}`, `Now there are ${round} of you`, 0.94);
+  }
+
+  /** Why there is nothing to see. */
+  showMessage(title: string, subtitle: string): void {
+    this.showOverlay(title, subtitle, 1);
+    // A sentence, not a heading of one or two words.
+    this.title.setFontSize(84);
   }
 
   hideOverlay(): void {
@@ -100,10 +102,9 @@ export class Hud {
     this.subtitle.setVisible(false);
   }
 
-  /** `y` is the middle of the title. */
-  showOverlay(title: string, subtitle: string, shade: number, y = this.height / 2 - 34): void {
-    this.shade.clear().fillStyle(COLOR.shade, shade).fillRect(0, 0, this.width, this.height);
-    this.title.setText(title).setY(y).setVisible(true);
-    this.subtitle.setText(subtitle).setY(y + 96).setVisible(subtitle !== '');
+  private showOverlay(title: string, subtitle: string, shade: number): void {
+    this.shade.clear().fillStyle(COLOR.background, shade).fillRect(0, 0, this.width, this.height);
+    this.title.setText(title).setVisible(true);
+    this.subtitle.setText(subtitle).setVisible(true);
   }
 }

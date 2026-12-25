@@ -75,6 +75,8 @@ export const IDLE = {
   playMs: 15_000,
   /** The screens after a run, the leaderboard, the levels, the settings and the pause menu. */
   screenMs: 10_000,
+  /** In the main menu the best run of the day appears after this. */
+  demoMs: 15_000,
   /** The admin screen. In the main menu, everything is made ready for a new visitor after this. */
   staffMs: 60_000,
 } as const;
@@ -89,8 +91,9 @@ export function isTuned(): boolean {
 /** Areas of the screen that the timer, the counters and the pause button need. No wall may be under them. */
 export const HUD = {
   timer: { x: 690, y: 6, w: 220, h: 84 },
-  counters: { x: 16, y: 10, w: 380, h: 50 },
+  counters: { x: 28, y: 10, w: 372, h: 50 },
   /** Who has to be beaten, while the champion's outlines are shown. */
-  champion: { x: 16, y: 62, w: 420, h: 34 },
-  pause: { x: 1514, y: 10, w: 76, h: 76 },
+  champion: { x: 28, y: 62, w: 408, h: 34 },
+  /** The word. The bar behind it is a little wider. */
+  pause: { x: 1484, y: 8, w: 106, h: 66 },
 } as const;
