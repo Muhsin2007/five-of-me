@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "balance": "rolldown scripts/balance.ts -o node_modules/.cache/balance.mjs --platform node --logLevel silent && node node_modules/.cache/balance.mjs",
-    "demos": "rolldown scripts/demo-runs.ts -o node_modules/.cache/demo-runs.mjs --platform node --logLevel silent && node node_modules/.cache/demo-runs.mjs"
+    "demos": "rolldown scripts/demo-runs.ts -o node_modules/.cache/demo-runs.mjs --platform node --logLevel silent && node node_modules/.cache/demo-runs.mjs",
+    "titles": "rolldown scripts/title-runs.ts -o node_modules/.cache/title-runs.mjs --platform node --logLevel silent && node node_modules/.cache/title-runs.mjs"
   },
   "dependencies": {
     "idb": "8.0.4",
