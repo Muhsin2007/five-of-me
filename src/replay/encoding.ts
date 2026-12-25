@@ -113,7 +113,8 @@ function unzigzag(value: number): number {
   return value & 1 ? -((value + 1) >> 1) : value >> 1;
 }
 
-function checksum(bytes: Uint8Array): number {
+/** FNV-1a. */
+export function checksum(bytes: Uint8Array): number {
   let hash = 0x811c9dc5;
   for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193);
   return hash >>> 0;
