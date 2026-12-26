@@ -260,3 +260,11 @@ An honest record of which tool did what. Tools are logged only when they were re
   minutes. One unit test that plays every seeded run needed 6 to 7 s there instead of at most 5 s. Both got more
   time (8 minutes and 30 s). What they check is the same.
   With that WebKit passed in 5.2 minutes, with 66 objects before and 70 after.
+
+### Published on 2026-12-26
+
+- The user told Claude Code to create the public repository and to publish the game. Before that Claude Code replaced
+  the e-mail address in all commits with the no-reply address of GitHub. No file, date or message changed.
+- The workflow for GitHub Pages ran for the first time and passed, with 985 unit tests on the computer of GitHub.
+- The published game was then opened in Chromium, Firefox and WebKit: a run with the mouse, a link of a friend, and a
+  start without a network. No errors, nothing missing, no requests to other hosts.

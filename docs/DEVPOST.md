@@ -1,6 +1,6 @@
 # Draft for Devpost
 
-Fill in the three links at the end once they exist. Everything else can be copied.
+Only the address of the video at the end is still missing. Everything else can be copied.
 
 **Name:** Five of Me
 
@@ -37,11 +37,11 @@ decision gives us the copies, replays, races, links and checked results.
 
 **JetBrains tools.** WebStorm is the editor of the project. Junie wrote three modules with clear borders: the tests of
 the fixed-step clock, the CSV export of the leaderboard and the statistics per level that the Admin screen shows. The
-story of those tasks is in `docs/AI_SHOWCASE.md`.
+story of those tasks is in [AI_SHOWCASE.md](https://github.com/Muhsin2007/five-of-me/blob/main/docs/AI_SHOWCASE.md).
 
 **Other AI.** Claude Code wrote most of the code and tests, and modelled the artwork with Blender. A person set the
-rules, made the decisions and accepted every milestone. `docs/AI_WORKFLOW.md` records which tool did what, mistakes
-included.
+rules, made the decisions and accepted every milestone. [AI_WORKFLOW.md](https://github.com/Muhsin2007/five-of-me/blob/main/docs/AI_WORKFLOW.md) records which
+tool did what, mistakes included.
 
 ## Challenges we ran into
 
@@ -77,8 +77,10 @@ typescript, phaser, vite, vitest, playwright, indexeddb, web-audio, pwa, webstor
 
 ## Links
 
-- Game: (address on GitHub Pages)
-- Code: (address of the public repository)
+- Game: https://muhsin2007.github.io/five-of-me/
+- Code: https://github.com/Muhsin2007/five-of-me
+- Methodology: https://github.com/Muhsin2007/five-of-me/blob/main/docs/METHODOLOGY.md
+- Bonus prize, the story about AI: https://github.com/Muhsin2007/five-of-me/blob/main/docs/AI_SHOWCASE.md
 - Video: (address on YouTube)
 
 Five of Me is a fan project for the hackathon. Neither Cloud9 nor JetBrains has endorsed it. All names, rules, pictures

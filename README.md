@@ -9,7 +9,9 @@ and everything in it, from the rules to the sounds, is original.
 
 ![The main menu: one soldier in the light, four shadows behind](docs/pictures/menu.jpg)
 
-<!-- Add the address of the published game and of the video here. -->
+**[Play it in the browser](https://muhsin2007.github.io/five-of-me/)**
+
+<!-- Add the address of the video here. -->
 
 ## How to play
 
